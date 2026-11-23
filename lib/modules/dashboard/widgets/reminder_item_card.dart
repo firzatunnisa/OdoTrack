@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/reminder_model.dart';
+import '../nearby_locations_page.dart';
+import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/utils/formatters.dart';
 
 class ReminderItemCard extends StatelessWidget {
@@ -23,7 +25,6 @@ class ReminderItemCard extends StatelessWidget {
     final statusConfig = _getStatusConfig(reminder.status);
     final isTax = reminder.category == 'tax';
 
-    // Calculate progress (0.0 to 1.0)
     double progress = 0.5;
     if (isTax && reminder.dueDate != null) {
       final days = reminder.remainingDays ?? 0;
@@ -35,7 +36,7 @@ class ReminderItemCard extends StatelessWidget {
         progress = (365 - days) / 365;
       }
     } else if (reminder.targetKm != null && reminder.currentKm != null) {
-      const totalInterval = 4000; // standard estimation interval
+      const totalInterval = 4000;
       final remaining = reminder.remainingKm ?? 0;
       if (remaining <= 0) {
         progress = 1.0;
@@ -96,7 +97,7 @@ class ReminderItemCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -131,21 +132,25 @@ class ReminderItemCard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Progress & Status Bar
+              // Progress & Status Bar (FR-10: includes tiered notification badge)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _getProgressDetailText(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade800,
+                      Expanded(
+                        child: Text(
+                          _getProgressDetailText(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade800,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
@@ -153,7 +158,7 @@ class ReminderItemCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          statusConfig.label,
+                          reminder.tieredNotificationBadge,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -175,6 +180,37 @@ class ReminderItemCard extends StatelessWidget {
                   ),
                 ],
               ),
+
+              if (isTax) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NearbyLocationsPage(initialCategory: 'samsat'),
+                        ),
+                      );
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF4338CA),
+                      side: const BorderSide(color: Color(0xFFC7D2FE)),
+                      backgroundColor: const Color(0xFFEEF2FF),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.location_on, size: 16, color: Color(0xFF4F46E5)),
+                    label: const Text(
+                      'Cari Kantor Samsat Terdekat',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 14),
 
               const Divider(height: 1),
@@ -188,7 +224,7 @@ class ReminderItemCard extends StatelessWidget {
                     IconButton(
                       onPressed: onDelete,
                       tooltip: 'Hapus Pengingat',
-                      icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                      icon: const Icon(Icons.delete_outline, color: AppColors.error, size: 20),
                       visualDensity: VisualDensity.compact,
                     )
                   else
@@ -199,23 +235,22 @@ class ReminderItemCard extends StatelessWidget {
                       TextButton.icon(
                         onPressed: onEdit,
                         style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF5B50E5),
+                          foregroundColor: Colors.grey.shade700,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Atur', style: TextStyle(fontSize: 12)),
+                        label: const Text('Ubah', style: TextStyle(fontSize: 12)),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       ElevatedButton.icon(
                         onPressed: onMarkDone,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: statusConfig.color,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.check_circle_outline, size: 16),
@@ -256,20 +291,20 @@ class ReminderItemCard extends StatelessWidget {
       case 'critical':
         return _StatusConfig(
           label: 'Mendesak',
-          color: const Color(0xFFEF4444),
-          borderColor: const Color(0xFFFCA5A5),
+          color: AppColors.error,
+          borderColor: AppColors.error.withValues(alpha: 0.4),
         );
       case 'warning':
         return _StatusConfig(
           label: 'Segera',
-          color: const Color(0xFFF59E0B),
-          borderColor: const Color(0xFFFDE68A),
+          color: AppColors.warning,
+          borderColor: AppColors.warning.withValues(alpha: 0.4),
         );
       default:
         return _StatusConfig(
           label: 'Aman',
-          color: const Color(0xFF10B981),
-          borderColor: const Color(0xFFA7F3D0),
+          color: AppColors.success,
+          borderColor: AppColors.success.withValues(alpha: 0.4),
         );
     }
   }

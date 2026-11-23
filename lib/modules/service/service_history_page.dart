@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:odotrack/modules/service/service_record.dart';
 import 'package:odotrack/modules/service/add_service_page.dart';
 import 'package:odotrack/modules/service/service_detail_page.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/utils/formatters.dart';
 
 class ServiceHistoryPage extends StatefulWidget {
@@ -12,143 +14,27 @@ class ServiceHistoryPage extends StatefulWidget {
 }
 
 class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
-  // In-Memory State untuk riwayat servis
-  final List<ServiceRecord> _records = [
-    ServiceRecord(
-      id: '1',
-      jenisServis: 'Servis Ringan',
-      tanggal: DateTime(2026, 8, 12),
-      kilometer: 12450,
-      biaya: 250000,
-      catatan: 'Servis berkala semester, cek kelistrikan dan busi.',
-      icon: Icons.build_outlined,
-    ),
-    ServiceRecord(
-      id: '2',
-      jenisServis: 'Ganti Oli + Filter',
-      tanggal: DateTime(2026, 5, 15),
-      kilometer: 10100,
-      biaya: 180000,
-      catatan: 'Ganti oli mesin synthetic dan filter oli baru.',
-      icon: Icons.oil_barrel_outlined,
-    ),
-    ServiceRecord(
-      id: '3',
-      jenisServis: 'Ganti Kampas Rem',
-      tanggal: DateTime(2026, 2, 10),
-      kilometer: 6500,
-      biaya: 120000,
-      catatan: 'Ganti kampas rem depan original.',
-      icon: Icons.settings_outlined,
-    ),
-  ];
-
   String _selectedFilter = 'Semua';
   final List<String> _filters = ['Semua', 'Servis Ringan', 'Ganti Oli', 'Ganti Kampas Rem'];
 
-  // Hitung data dinamis untuk Kartu Estimasi (Frame 01)
-  int get _lastOdometer {
-    if (_records.isEmpty) return 0;
-    return _records.map((r) => r.kilometer).reduce((a, b) => a > b ? a : b);
-  }
-
-  int get _nextServiceKm => _lastOdometer + 2000;
-
-  DateTime get _nextServiceDate {
-    if (_records.isEmpty) return DateTime.now().add(const Duration(days: 90));
-    final latestDate = _records.map((r) => r.tanggal).reduce((a, b) => a.isAfter(b) ? a : b);
-    return DateTime(latestDate.year, latestDate.month + 3, latestDate.day);
-  }
-
-  int get _remainingDays {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(_nextServiceDate.year, _nextServiceDate.month, _nextServiceDate.day);
-    return target.difference(today).inDays;
-  }
-
-  String get _statusLabel {
-    if (_remainingDays > 14) return 'Aman';
-    if (_remainingDays >= 0) return 'Mendekati';
-    return 'Segera Servis';
-  }
-
-  Color get _statusBgColor {
-    if (_remainingDays > 14) return const Color(0xFFDCFCE7);
-    if (_remainingDays >= 0) return const Color(0xFFFEF3C7);
-    return const Color(0xFFFEE2E2);
-  }
-
-  Color get _statusTextColor {
-    if (_remainingDays > 14) return const Color(0xFF15803D);
-    if (_remainingDays >= 0) return const Color(0xFFB45309);
-    return const Color(0xFFB91C1C);
-  }
-
-  int get _totalCost => _records.fold(0, (sum, item) => sum + item.biaya);
-
-  List<ServiceRecord> get _filteredRecords {
-    if (_selectedFilter == 'Semua') return _records;
-    return _records.where((r) {
-      if (_selectedFilter == 'Ganti Oli') return r.jenisServis.contains('Oli');
-      if (_selectedFilter == 'Ganti Kampas Rem') return r.jenisServis.contains('Rem');
-      return r.jenisServis == _selectedFilter;
-    }).toList();
-  }
-
-  // Navigasi ke Form Tambah Servis (Frame 05)
-  Future<void> _openAddService() async {
-    final newRecord = await Navigator.push<ServiceRecord>(
+  Future<void> _openAddService(int lastOdometer) async {
+    await Navigator.push<ServiceRecord>(
       context,
       MaterialPageRoute(
-        builder: (context) => AddServicePage(lastOdometer: _lastOdometer),
+        builder: (context) => AddServicePage(lastOdometer: lastOdometer),
       ),
     );
-
-    if (newRecord != null) {
-      setState(() {
-        _records.insert(0, newRecord);
-      });
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${newRecord.jenisServis} berhasil dicatat!'),
-          backgroundColor: const Color(0xFF12B76A),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-    }
   }
 
-  // Navigasi ke Detail Servis (Frame 04)
   Future<void> _openDetail(ServiceRecord record) async {
-    final result = await Navigator.push<String>(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => ServiceDetailPage(record: record),
       ),
     );
-
-    if (result == 'deleted') {
-      setState(() {
-        _records.removeWhere((item) => item.id == record.id);
-      });
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Catatan servis telah dihapus'),
-          backgroundColor: Colors.black87,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-    }
   }
 
-  // Frame 03: Bottom Sheet Filter
   void _showFilterSheet() {
     showModalBottomSheet(
       context: context,
@@ -187,7 +73,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(filter, style: const TextStyle(fontSize: 14)),
                         value: isSelected,
-                        activeColor: const Color(0xFF6C4DFF),
+                        activeColor: AppColors.primary,
                         onChanged: (bool? val) {
                           setSheetState(() {
                             tempFilter = filter;
@@ -219,7 +105,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                               Navigator.pop(sheetContext);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6C4DFF),
+                              backgroundColor: AppColors.primary,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             child: const Text('Terapkan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -239,352 +125,426 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredRecords;
+    return ListenableBuilder(
+      listenable: AppDataStore.instance,
+      builder: (context, _) {
+        final records = AppDataStore.instance.services;
+        final activeVId = AppDataStore.instance.activeVehicleId;
+        final estimate = AppDataStore.instance.calculateNextServiceEstimate(activeVId);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        title: const Text(
-          'Riwayat Servis',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        centerTitle: true,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
-        children: [
-          // 1. Banner Estimasi Servis Berikutnya (Frame 01)
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F0FF),
-              borderRadius: BorderRadius.circular(14),
+        final targetKm = estimate['targetKm'] as int;
+        final targetDate = estimate['targetDate'] as DateTime;
+        final remainingKm = estimate['remainingKm'] as int;
+        final remainingDays = estimate['remainingDays'] as int;
+        final statusLabel = estimate['statusLabel'] as String;
+        final statusBgColor = estimate['statusBgColor'] as Color;
+        final statusTextColor = estimate['statusTextColor'] as Color;
+        final limitingFactor = estimate['limitingFactor'] as String;
+
+        // FR-08: Check H-7 Service Notification flag
+        final bool isH7Urgent = remainingDays <= 7 && remainingDays >= 0;
+        final bool isKmUrgent = remainingKm <= 200 && remainingKm >= 0;
+
+        final lastOdo = records.isEmpty
+            ? (AppDataStore.instance.activeVehicle?.odometer ?? 0)
+            : records.map((r) => r.kilometer).reduce((a, b) => a > b ? a : b);
+
+        final totalCost = records.fold(0, (sum, item) => sum + item.biaya);
+
+        final filtered = records.where((r) {
+          if (_selectedFilter == 'Semua') return true;
+          if (_selectedFilter == 'Ganti Oli') return r.jenisServis.contains('Oli');
+          if (_selectedFilter == 'Ganti Kampas Rem') return r.jenisServis.contains('Rem');
+          return r.jenisServis == _selectedFilter;
+        }).toList();
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
+              onPressed: () => Navigator.maybePop(context),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            title: const Text(
+              'Riwayat Servis',
+              style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            centerTitle: true,
+          ),
+          body: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+            children: [
+              // FR-08: Banner Notifikasi H-7 Servis jika waktu/kilometer mendekati
+              if (isH7Urgent || isKmUrgent) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorLight,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: const BoxDecoration(
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.notifications_active, color: Colors.white, size: 18),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isH7Urgent ? 'Peringatan Servis H-$remainingDays!' : 'Peringatan Servis Segera!',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isH7Urgent
+                                  ? 'Jadwal servis berkala tersisa $remainingDays hari lagi ($remainingKm km).'
+                                  : 'Odometer mendekati batas servis berkala (sisa $remainingKm km).',
+                              style: const TextStyle(fontSize: 11.5, color: Colors.black87),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // 1. Banner Estimasi Servis Berikutnya (FR-06: Waktu atau Kilometer tercapai lebih dulu)
+              Container(
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.calendar_month, color: AppColors.primary, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Estimasi Servis Berikutnya',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Berdasarkan riwayat, servis disarankan pada ${Formatters.date(targetDate)} atau ${Formatters.number(targetKm)} km.',
+                                style: const TextStyle(
+                                  color: Colors.black87,
+                                  fontSize: 12,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: statusBgColor,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            style: TextStyle(color: statusTextColor, fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sisa ${Formatters.number(remainingKm)} km / $remainingDays hari (Tercapai duluan: $limitingFactor)',
+                            style: TextStyle(color: Colors.grey.shade700, fontSize: 11, fontWeight: FontWeight.w500),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 2. Kartu Ringkasan (Total Biaya & Jumlah Servis)
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14.0),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      child: const Icon(Icons.calendar_month, color: Color(0xFF6C4DFF), size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Estimasi Servis Berikutnya',
-                            style: TextStyle(
-                              color: Color(0xFF6C4DFF),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
+                            'Total Biaya Servis',
+                            style: TextStyle(color: Colors.black54, fontSize: 11),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _records.isEmpty
-                                ? 'Belum ada data servis untuk menghitung estimasi.'
-                                : 'Berdasarkan riwayat, servis disarankan pada ${Formatters.date(_nextServiceDate)} atau pada ${Formatters.number(_nextServiceKm)} km.',
+                            Formatters.rupiah(totalCost),
                             style: const TextStyle(
-                              color: Colors.black87,
-                              fontSize: 12,
-                              height: 1.4,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-                if (_records.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _statusBgColor,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          _statusLabel,
-                          style: TextStyle(color: _statusTextColor, fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14.0),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Sisa ${Formatters.number(_nextServiceKm - _lastOdometer)} km / $_remainingDays hari',
-                        style: TextStyle(color: Colors.grey.shade700, fontSize: 11),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Jumlah Servis',
+                            style: TextStyle(color: Colors.black54, fontSize: 11),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${records.length} kali',
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 20),
 
-          // 2. Kartu Ringkasan (Total Biaya & Jumlah Servis) - Frame 01
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(14.0),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+              // 3. Header List & Tombol Filter
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Semua Riwayat',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Total Biaya Servis',
-                        style: TextStyle(color: Colors.black54, fontSize: 11),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        Formatters.rupiah(_totalCost),
-                        style: const TextStyle(
-                          color: Color(0xFF6C4DFF),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                  InkWell(
+                    onTap: _showFilterSheet,
+                    child: Row(
+                      children: const [
+                        Icon(Icons.tune, size: 16, color: AppColors.primary),
+                        SizedBox(width: 4),
+                        Text(
+                          'Filter',
+                          style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 14),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(14.0),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Jumlah Servis',
-                        style: TextStyle(color: Colors.black54, fontSize: 11),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${_records.length} kali',
-                        style: const TextStyle(
-                          color: Color(0xFF6C4DFF),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
-          // 3. Header List & Tombol Filter (Frame 01)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Semua Riwayat',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              InkWell(
-                onTap: _showFilterSheet,
+              // 4. Horizontal Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: const [
-                    Icon(Icons.tune, size: 16, color: Color(0xFF6C4DFF)),
-                    SizedBox(width: 4),
-                    Text(
-                      'Filter',
-                      style: TextStyle(color: Color(0xFF6C4DFF), fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                  ],
+                  children: _filters.map((filter) {
+                    bool isSelected = _selectedFilter == filter;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: isSelected,
+                        onSelected: (selected) {
+                          if (selected) {
+                            setState(() => _selectedFilter = filter);
+                          }
+                        },
+                        selectedColor: AppColors.primary,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: isSelected ? AppColors.primary : Colors.grey.shade300,
+                        ),
+                        labelStyle: TextStyle(
+                          color: isSelected ? Colors.white : Colors.black87,
+                          fontSize: 12,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ),
+              const SizedBox(height: 16),
+
+              // 5. Daftar Riwayat Servis ATAU State Kosong
+              if (filtered.isEmpty)
+                _buildEmptyState()
+              else
+                ...filtered.map((record) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12.0),
+                      child: _buildServiceCard(record),
+                    )),
+
+              const SizedBox(height: 80),
             ],
           ),
-          const SizedBox(height: 12),
-
-          // 4. Horizontal Filter Chips (Frame 01)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _filters.map((filter) {
-                bool isSelected = _selectedFilter == filter;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: ChoiceChip(
-                    label: Text(filter),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() => _selectedFilter = filter);
-                      }
-                    },
-                    selectedColor: const Color(0xFF6C4DFF),
-                    backgroundColor: Colors.white,
-                    side: BorderSide(
-                      color: isSelected ? const Color(0xFF6C4DFF) : Colors.grey.shade300,
-                    ),
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black87,
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                );
-              }).toList(),
-            ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: () => _openAddService(lastOdo),
+            backgroundColor: AppColors.primary,
+            shape: const CircleBorder(),
+            child: const Icon(Icons.add, color: Colors.white, size: 28),
           ),
-          const SizedBox(height: 16),
-
-          // 5. Daftar Riwayat Servis ATAU State Kosong (Frame 02)
-          if (filtered.isEmpty)
-            _buildEmptyState()
-          else
-            ...filtered.map((record) => Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
-              child: _buildServiceCard(record),
-            )),
-
-          const SizedBox(height: 80), // Ruang untuk FloatingActionButton
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _openAddService,
-        backgroundColor: const Color(0xFF6C4DFF),
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
-      ),
+        );
+      },
     );
   }
 
-  // Frame 02: Riwayat Kosong
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40.0, horizontal: 20.0),
+      padding: const EdgeInsets.symmetric(vertical: 40.0),
+      alignment: Alignment.center,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF3F0FF),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.build_outlined, color: Color(0xFF6C4DFF), size: 36),
+            child: const Icon(Icons.build_circle_outlined, size: 50, color: AppColors.primary),
           ),
           const SizedBox(height: 16),
           const Text(
             'Belum ada riwayat servis',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black87),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           const Text(
-            'Catat riwayat servis pertama kamu agar kondisi motor selalu terpantau.',
+            'Catat servis pertama motor Anda dengan menekan\ntombol (+) di bawah.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 42,
-            child: ElevatedButton(
-              onPressed: _openAddService,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6C4DFF),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Catat Servis Pertama',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-            ),
+            style: TextStyle(color: Colors.black54, fontSize: 13),
           ),
         ],
       ),
     );
   }
 
-  // Card Item Riwayat Servis (Frame 01)
   Widget _buildServiceCard(ServiceRecord record) {
+    final hasNota = record.notaImagePath != null && record.notaImagePath!.isNotEmpty;
+
     return InkWell(
       onTap: () => _openDetail(record),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(14.0),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 8,
-              offset: const Offset(0, 3),
+              offset: const Offset(0, 2),
             ),
           ],
-          border: Border.all(color: Colors.grey.shade200),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F0FF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(record.icon, color: const Color(0xFF6C4DFF), size: 24),
+              child: Icon(record.icon, color: AppColors.primary, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    record.jenisServis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          record.jenisServis,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (hasNota) ...[
+                        const SizedBox(width: 4),
+                        const Icon(Icons.receipt_outlined, size: 14, color: AppColors.success),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
                     Formatters.date(record.tanggal),
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    style: const TextStyle(color: Colors.black54, fontSize: 12),
                   ),
                 ],
               ),
@@ -594,16 +554,12 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               children: [
                 Text(
                   Formatters.rupiah(record.biaya),
-                  style: const TextStyle(
-                    color: Color(0xFF12B76A),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.success),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${Formatters.number(record.kilometer)} km',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
                 ),
               ],
             ),

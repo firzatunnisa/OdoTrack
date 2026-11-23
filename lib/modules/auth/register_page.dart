@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
 import 'widgets/google_sign_in_sheet.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -20,8 +22,23 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
+  // Standard RFC-compliant email regex
+  final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+
   void _handleRegister() {
     if (_formKey.currentState!.validate()) {
+      final regName = _nameController.text.trim();
+      final regEmail = _emailController.text.trim();
+      final regPhone = _phoneController.text.trim();
+
+      // Synchronize with centralized AppDataStore
+      AppDataStore.instance.registerUser(
+        name: regName,
+        email: regEmail,
+        phone: regPhone,
+        password: _passwordController.text,
+      );
+
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const MainScreen()),
@@ -29,8 +46,8 @@ class _RegisterPageState extends State<RegisterPage> {
       );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Akun "${_nameController.text.trim()}" berhasil dibuat! Selamat datang di OdoTrack.'),
-          backgroundColor: const Color(0xFF10B981),
+          content: Text('Akun "$regName" berhasil dibuat! Selamat datang di OdoTrack.'),
+          backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -90,7 +107,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF5B50E5).withValues(alpha: 0.08),
+                          color: AppColors.primary.withValues(alpha: 0.08),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -129,13 +146,17 @@ class _RegisterPageState extends State<RegisterPage> {
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _nameController,
+                            textCapitalization: TextCapitalization.words,
                             decoration: _buildInputDecoration(
-                              hint: 'Nama Lengkap (misal: Nadila Lailany)',
+                              hint: 'Nama Lengkap (misal: Nadila)',
                               icon: Icons.person_outline,
                             ),
                             validator: (v) {
                               if (v == null || v.trim().isEmpty) {
                                 return 'Nama lengkap wajib diisi';
+                              }
+                              if (v.trim().length < 2) {
+                                return 'Nama minimal 2 karakter';
                               }
                               return null;
                             },
@@ -163,15 +184,16 @@ class _RegisterPageState extends State<RegisterPage> {
                               if (v == null || v.trim().isEmpty) {
                                 return 'Alamat email wajib diisi';
                               }
-                              if (!v.contains('@') || !v.contains('.')) {
-                                return 'Format email tidak valid';
+                              final trimmed = v.trim();
+                              if (!_emailRegex.hasMatch(trimmed)) {
+                                return 'Format email tidak valid (contoh: nama@gmail.com)';
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 12),
 
-                          // Nomor Telepon (Opsional / Ditambahkan)
+                          // Nomor Telepon
                           const Text(
                             'Nomor Telepon',
                             style: TextStyle(
@@ -192,7 +214,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               if (v != null && v.trim().isNotEmpty) {
                                 final isPhone = RegExp(r'^[0-9+]{9,15}$').hasMatch(v.trim());
                                 if (!isPhone) {
-                                  return 'Nomor telepon tidak valid';
+                                  return 'Nomor telepon minimal 9 digit angka';
                                 }
                               }
                               return null;
@@ -214,18 +236,16 @@ class _RegisterPageState extends State<RegisterPage> {
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             decoration: _buildInputDecoration(
-                              hint: 'Password (min. 6 karakter)',
+                              hint: 'Minimal 6 karakter',
                               icon: Icons.lock_outline,
-                              suffixIcon: IconButton(
+                              suffix: IconButton(
                                 icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
                                   size: 20,
-                                  color: Colors.grey.shade600,
+                                  color: Colors.grey.shade500,
                                 ),
                                 onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
+                                  setState(() => _obscurePassword = !_obscurePassword);
                                 },
                               ),
                             ),
@@ -255,18 +275,16 @@ class _RegisterPageState extends State<RegisterPage> {
                             controller: _confirmPasswordController,
                             obscureText: _obscureConfirm,
                             decoration: _buildInputDecoration(
-                              hint: 'Ketik ulang password',
-                              icon: Icons.lock_outline,
-                              suffixIcon: IconButton(
+                              hint: 'Ulangi password di atas',
+                              icon: Icons.lock_clock_outlined,
+                              suffix: IconButton(
                                 icon: Icon(
-                                  _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  _obscureConfirm ? Icons.visibility_off : Icons.visibility,
                                   size: 20,
-                                  color: Colors.grey.shade600,
+                                  color: Colors.grey.shade500,
                                 ),
                                 onPressed: () {
-                                  setState(() {
-                                    _obscureConfirm = !_obscureConfirm;
-                                  });
+                                  setState(() => _obscureConfirm = !_obscureConfirm);
                                 },
                               ),
                             ),
@@ -275,118 +293,133 @@ class _RegisterPageState extends State<RegisterPage> {
                                 return 'Konfirmasi password wajib diisi';
                               }
                               if (v != _passwordController.text) {
-                                return 'Password tidak cocok';
+                                return 'Password konfirmasi tidak sama';
                               }
                               return null;
                             },
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 22),
 
-                          // Tombol Daftar Sekarang
+                          // Tombol Daftar
                           SizedBox(
                             width: double.infinity,
-                            height: 48,
+                            height: 50,
                             child: ElevatedButton(
                               onPressed: _handleRegister,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF5B50E5),
+                                backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
                               child: const Text(
                                 'Daftar Sekarang',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+
+                          const SizedBox(height: 18),
 
                           // Divider
                           Row(
                             children: [
                               Expanded(child: Divider(color: Colors.grey.shade300)),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 12.0),
                                 child: Text(
                                   'Atau daftar dengan',
-                                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500),
                                 ),
                               ),
                               Expanded(child: Divider(color: Colors.grey.shade300)),
                             ],
                           ),
+
                           const SizedBox(height: 16),
 
-                          // Tombol Google
+                          // Google Sign-In
                           SizedBox(
                             width: double.infinity,
                             height: 48,
                             child: OutlinedButton(
                               onPressed: () => GoogleSignInSheet.show(context),
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                                side: BorderSide(color: Colors.grey.shade300),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
+                                backgroundColor: Colors.white,
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    'G',
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.blue.shade700,
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.shade100,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        'G',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.blue.shade700,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
                                   const Text(
                                     'Lanjutkan dengan Google',
                                     style: TextStyle(
-                                      color: Color(0xFF334155),
-                                      fontSize: 14,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1E293B),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
+
+                          const SizedBox(height: 18),
+
+                          // Footer to Login
+                          Center(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Sudah punya akun? ',
+                                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                ),
+                                GestureDetector(
+                                  onTap: () => Navigator.pop(context),
+                                  child: const Text(
+                                    'Masuk',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  // Bottom Link "Sudah punya akun? Masuk"
-                  Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          'Sudah punya akun? ',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                        ),
-                        GestureDetector(
-                          onTap: () => Navigator.pop(context),
-                          child: const Text(
-                            'Masuk',
-                            style: TextStyle(
-                              color: Color(0xFF5B50E5),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
                 ],
               ),
             ),
@@ -399,13 +432,13 @@ class _RegisterPageState extends State<RegisterPage> {
   InputDecoration _buildInputDecoration({
     required String hint,
     required IconData icon,
-    Widget? suffixIcon,
+    Widget? suffix,
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
       prefixIcon: Icon(icon, size: 20, color: Colors.grey.shade500),
-      suffixIcon: suffixIcon,
+      suffixIcon: suffix,
       filled: true,
       fillColor: const Color(0xFFF8FAFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -419,15 +452,15 @@ class _RegisterPageState extends State<RegisterPage> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF5B50E5), width: 1.5),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFEF4444)),
+        borderSide: const BorderSide(color: AppColors.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
       ),
     );
   }

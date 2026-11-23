@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
+import 'package:odotrack/services/app_data_store.dart';
 
 class GoogleSignInSheet extends StatelessWidget {
   final VoidCallback? onSuccess;
@@ -17,6 +18,11 @@ class GoogleSignInSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = AppDataStore.instance;
+    final currentName = store.userName.isNotEmpty ? store.userName : 'Nadila';
+    final currentEmail = store.userEmail.isNotEmpty ? store.userEmail : 'nadila@gmail.com';
+    final initialLetter = currentName.isNotEmpty ? currentName[0].toUpperCase() : 'N';
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: const BoxDecoration(
@@ -65,7 +71,7 @@ class GoogleSignInSheet extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          // Account Card (Nadila)
+          // Account Card (Dynamic from current user profile)
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -75,12 +81,12 @@ class GoogleSignInSheet extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 20,
-                  backgroundColor: Color(0xFFF97316),
+                  backgroundColor: const Color(0xFF5B50E5),
                   child: Text(
-                    'N',
-                    style: TextStyle(
+                    initialLetter,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
@@ -91,19 +97,19 @@ class GoogleSignInSheet extends StatelessWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text(
-                        'Nadila',
-                        style: TextStyle(
+                        currentName,
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF0F172A),
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        'nadila@gmail.com',
-                        style: TextStyle(
+                        currentEmail,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF64748B),
                         ),
@@ -121,12 +127,13 @@ class GoogleSignInSheet extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          // Button Lanjutkan sebagai Pengguna
+          // Button Lanjutkan
           SizedBox(
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
               onPressed: () {
+                store.loginUser(currentEmail);
                 Navigator.pop(context); // close sheet
                 Navigator.pushAndRemoveUntil(
                   context,
@@ -134,9 +141,9 @@ class GoogleSignInSheet extends StatelessWidget {
                   (route) => false,
                 );
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Berhasil masuk dengan akun Google Nadila!'),
-                    backgroundColor: Color(0xFF10B981),
+                  SnackBar(
+                    content: Text('Berhasil masuk dengan akun Google $currentName!'),
+                    backgroundColor: const Color(0xFF10B981),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -149,9 +156,9 @@ class GoogleSignInSheet extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Lanjutkan sebagai Pengguna',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              child: Text(
+                'Lanjutkan sebagai $currentName',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ),
           ),

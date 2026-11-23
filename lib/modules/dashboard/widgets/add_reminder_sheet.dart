@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/reminder_model.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
+import 'package:odotrack/utils/formatters.dart';
 
 class AddReminderSheet extends StatefulWidget {
   final Function(ReminderModel) onAdd;
@@ -18,6 +21,14 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
 
   String _selectedCategory = 'service';
   DateTime? _selectedDate;
+  String? _dateError;
+  late String _selectedVehicleId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedVehicleId = AppDataStore.instance.activeVehicleId;
+  }
 
   @override
   void dispose() {
@@ -28,34 +39,82 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
   }
 
   Future<void> _pickDate() async {
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now().add(const Duration(days: 30)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+      initialDate: _selectedDate ?? today.add(const Duration(days: 30)),
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365 * 5)),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+              onSurface: Colors.black,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       setState(() {
         _selectedDate = picked;
+        _dateError = null;
       });
     }
   }
 
   void _submit() {
+    if (_selectedCategory == 'tax' && _selectedDate == null) {
+      setState(() {
+        _dateError = 'Tanggal jatuh tempo wajib dipilih!';
+      });
+      return;
+    }
+
     if (_formKey.currentState!.validate()) {
       final title = _titleController.text.trim();
       final desc = _descController.text.trim();
       final km = int.tryParse(_kmController.text.replaceAll(RegExp(r'[^0-9]'), ''));
 
+      final vehicle = AppDataStore.instance.vehicles.firstWhere(
+        (v) => v.id == _selectedVehicleId,
+        orElse: () => AppDataStore.instance.activeVehicle ?? AppDataStore.instance.vehicles.first,
+      );
+
+      final currentKm = vehicle.odometer;
+
+      // Status calculation
+      String status = 'safe';
+      if (_selectedCategory == 'service' && km != null) {
+        final diff = km - currentKm;
+        if (diff <= 200) {
+          status = 'critical';
+        } else if (diff <= 1000) {
+          status = 'warning';
+        }
+      } else if (_selectedCategory == 'tax' && _selectedDate != null) {
+        final now = DateTime.now();
+        final diffDays = _selectedDate!.difference(DateTime(now.year, now.month, now.day)).inDays;
+        if (diffDays <= 1) {
+          status = 'critical';
+        } else if (diffDays <= 7) {
+          status = 'warning';
+        }
+      }
+
       final newReminder = ReminderModel(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
+        vehicleId: vehicle.id,
         title: title,
         category: _selectedCategory,
-        vehicleName: 'Honda Vario 160 (B 4567 XYZ)',
-        targetKm: _selectedCategory == 'service' ? (km ?? 16000) : null,
-        currentKm: 14250,
-        dueDate: _selectedCategory == 'tax' ? (_selectedDate ?? DateTime.now().add(const Duration(days: 60))) : null,
-        status: 'safe',
+        vehicleName: '${vehicle.name} (${vehicle.plate})',
+        targetKm: _selectedCategory == 'service' ? (km ?? (currentKm + 3000)) : null,
+        currentKm: currentKm,
+        dueDate: _selectedCategory == 'tax' ? _selectedDate : null,
+        status: status,
         description: desc.isEmpty ? 'Jadwal servis / pajak rutin' : desc,
         isEnabled: true,
       );
@@ -67,6 +126,8 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final vehicles = AppDataStore.instance.vehicles;
+
     return Container(
       padding: EdgeInsets.only(
         left: 20,
@@ -98,35 +159,59 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ),
               const SizedBox(height: 16),
 
+              // Title
               const Text(
-                'Tambah Pengingat Baru',
+                'Buat Pengingat Baru',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 16),
+
+              // Vehicle selector
+              if (vehicles.length > 1) ...[
+                const Text(
+                  'Pilih Motor',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    border: Border.all(color: Colors.grey.shade300),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _selectedVehicleId,
+                      items: vehicles
+                          .map((v) => DropdownMenuItem(
+                                value: v.id,
+                                child: Text('${v.name} (${v.plate})', style: const TextStyle(fontSize: 14)),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _selectedVehicleId = val);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
 
               // Category Selector
               Row(
                 children: [
                   Expanded(
-                    child: _CategoryChoiceChip(
-                      label: 'Servis Berkala',
-                      icon: Icons.build_circle_outlined,
-                      isSelected: _selectedCategory == 'service',
-                      onSelected: () => setState(() => _selectedCategory = 'service'),
-                    ),
+                    child: _buildCategoryOption('Servis & Sparepart', 'service', Icons.build_outlined),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _CategoryChoiceChip(
-                      label: 'Pajak & STNK',
-                      icon: Icons.assignment_outlined,
-                      isSelected: _selectedCategory == 'tax',
-                      onSelected: () => setState(() => _selectedCategory = 'tax'),
-                    ),
+                    child: _buildCategoryOption('Pajak & STNK', 'tax', Icons.assignment_outlined),
                   ),
                 ],
               ),
@@ -136,30 +221,39 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               TextFormField(
                 controller: _titleController,
                 decoration: InputDecoration(
-                  labelText: 'Nama Pengingat',
-                  hintText: _selectedCategory == 'service' ? 'Misal: Ganti Oli Gardan' : 'Misal: Pajak STNK 1 Tahunan',
+                  labelText: 'Judul Pengingat',
+                  hintText: _selectedCategory == 'service' ? 'Contoh: Ganti Oli Mesin' : 'Contoh: Pajak STNK Tahunan',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.notifications_active_outlined),
+                  prefixIcon: const Icon(Icons.title, color: AppColors.primary),
                 ),
-                validator: (v) => (v == null || v.isEmpty) ? 'Nama pengingat wajib diisi' : null,
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Judul pengingat wajib diisi';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
 
-              // Conditional Field: Target KM or Due Date
+              // Dynamic Target: Target KM for Service, Due Date for Tax
               if (_selectedCategory == 'service') ...[
                 TextFormField(
                   controller: _kmController,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'Target Kilometer (KM)',
-                    hintText: 'Misal: 16000',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    prefixIcon: const Icon(Icons.speed),
+                    hintText: 'Contoh: 15000',
                     suffixText: 'KM',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    prefixIcon: const Icon(Icons.speed, color: AppColors.primary),
                   ),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Target KM wajib diisi';
-                    if (int.tryParse(v) == null) return 'Masukkan angka valid';
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) {
+                      return 'Target kilometer wajib diisi';
+                    }
+                    if (int.tryParse(val.replaceAll(RegExp(r'[^0-9]'), '')) == null) {
+                      return 'Masukkan angka kilometer valid';
+                    }
                     return null;
                   },
                 ),
@@ -170,62 +264,67 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade400),
+                      border: Border.all(
+                        color: _dateError != null ? AppColors.error : Colors.grey.shade400,
+                        width: _dateError != null ? 1.5 : 1.0,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(Icons.calendar_month, color: Colors.grey.shade700),
-                            const SizedBox(width: 10),
-                            Text(
-                              _selectedDate == null
-                                  ? 'Pilih Tanggal Jatuh Tempo'
-                                  : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: _selectedDate == null ? Colors.grey.shade600 : const Color(0xFF1E293B),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          _selectedDate == null
+                              ? 'Pilih Tanggal Jatuh Tempo'
+                              : 'Jatuh Tempo: ${Formatters.date(_selectedDate!)}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: _selectedDate == null ? Colors.grey.shade600 : AppColors.textPrimary,
+                            fontWeight: _selectedDate == null ? FontWeight.normal : FontWeight.bold,
+                          ),
                         ),
-                        const Icon(Icons.arrow_drop_down),
+                        const Icon(Icons.calendar_month, color: AppColors.primary),
                       ],
                     ),
                   ),
                 ),
+                if (_dateError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _dateError!,
+                    style: const TextStyle(color: AppColors.error, fontSize: 12),
+                  ),
+                ],
               ],
               const SizedBox(height: 14),
 
-              // Description Field
+              // Description
               TextFormField(
                 controller: _descController,
                 maxLines: 2,
                 decoration: InputDecoration(
-                  labelText: 'Catatan Rekomendasi (Opsional)',
-                  hintText: 'Misal: Gunakan oli SAE 10W-30',
+                  labelText: 'Keterangan Tambahan (Opsional)',
+                  hintText: 'Contoh: Gunakan oli standar SAE 10W-30',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.notes_outlined),
+                  prefixIcon: const Icon(Icons.notes, color: AppColors.primary),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
 
               // Submit Button
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 48,
                 child: ElevatedButton(
                   onPressed: _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
                   ),
                   child: const Text(
                     'Simpan Pengingat',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ),
               ),
@@ -235,51 +334,32 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
       ),
     );
   }
-}
 
-class _CategoryChoiceChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onSelected;
-
-  const _CategoryChoiceChip({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildCategoryOption(String label, String value, IconData icon) {
+    final isSelected = _selectedCategory == value;
     return InkWell(
-      onTap: onSelected,
+      onTap: () => setState(() => _selectedCategory = value),
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.1) : Colors.grey.shade100,
+          color: isSelected ? AppColors.primaryLight : Colors.grey.shade100,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2563EB) : Colors.grey.shade300,
-            width: isSelected ? 1.5 : 1,
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            width: 1.5,
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Column(
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: isSelected ? const Color(0xFF2563EB) : Colors.grey.shade700,
-            ),
-            const SizedBox(width: 6),
+            Icon(icon, color: isSelected ? AppColors.primary : Colors.grey.shade600, size: 22),
+            const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? const Color(0xFF2563EB) : Colors.grey.shade700,
+                color: isSelected ? AppColors.primary : Colors.grey.shade700,
               ),
             ),
           ],

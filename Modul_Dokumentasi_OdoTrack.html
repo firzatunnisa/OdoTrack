@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Modul Dokumentasi REST API & Database OdoTrack</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 14mm 16mm 14mm;
+  }
+
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 11pt;
+    margin: 0;
+    padding: 20px;
+    background: #f8fafc;
+  }
+
+  .paper {
+    background: white;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 36px 40px;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+  }
+
+  .cover-card {
+    background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
+    color: white;
+    border-radius: 12px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.15);
+  }
+
+  .cover-badge {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 9pt;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .cover-title {
+    font-size: 22pt;
+    font-weight: 800;
+    margin: 0 0 6px 0;
+    letter-spacing: -0.5px;
+  }
+
+  .cover-subtitle {
+    font-size: 12pt;
+    opacity: 0.92;
+    margin: 0 0 16px 0;
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 9pt;
+  }
+
+  .meta-item strong {
+    display: block;
+    color: #c7d2fe;
+    font-size: 8pt;
+    text-transform: uppercase;
+  }
+
+  h1, h2, h3, h4 {
+    color: #0f172a;
+    font-weight: 700;
+    margin-top: 24px;
+    margin-bottom: 10px;
+  }
+
+  h2 {
+    font-size: 14pt;
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 6px;
+  }
+
+  h3 {
+    font-size: 12pt;
+    color: #334155;
+    margin-top: 16px;
+    margin-bottom: 6px;
+  }
+
+  p {
+    margin: 0 0 10px 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px 0;
+    font-size: 9.5pt;
+  }
+
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    font-size: 9pt;
+    text-transform: uppercase;
+  }
+
+  tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  .badge-get { background: #dbeafe; color: #1d4ed8; }
+  .badge-post { background: #dcfce7; color: #15803d; }
+  .badge-put { background: #fef3c7; color: #b45309; }
+  .badge-patch { background: #f3e8ff; color: #7e22ce; }
+  .badge-delete { background: #fee2e2; color: #b91c1c; }
+  .badge-success { background: #dcfce7; color: #166534; }
+
+  pre, code {
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+
+  code {
+    background: #f1f5f9;
+    color: #475569;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 9pt;
+  }
+
+  pre {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 8.5pt;
+    line-height: 1.45;
+    overflow-x: auto;
+    margin: 6px 0 12px 0;
+  }
+
+  .info-box {
+    background: #eff6ff;
+    border-left: 4px solid #3b82f6;
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin: 12px 0;
+    font-size: 9.5pt;
+  }
+
+  .success-box {
+    background: #f0fdf4;
+    border-left: 4px solid #22c55e;
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin: 12px 0;
+    font-size: 9.5pt;
+  }
+
+  .diagram-box {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 12px;
+    margin: 12px 0;
+    font-family: 'Consolas', monospace;
+    font-size: 8.5pt;
+    line-height: 1.4;
+    color: #334155;
+    white-space: pre;
+  }
+
+  @media print {
+    body {
+      background: white;
+      padding: 0;
+    }
+    .paper {
+      box-shadow: none;
+      padding: 0;
+      max-width: 100%;
+    }
+    .page-break {
+      page-break-before: always;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="paper">
+  <!-- Cover Card -->
+  <div class="cover-card">
+    <div class="cover-badge">Modul Resmi Sistem & REST API</div>
+    <div class="cover-title">OdoTrack (Mobile & Web)</div>
+    <div class="cover-subtitle">Aplikasi Manajemen Servis Berkala & Pengingat Pajak Sepeda Motor</div>
+    <div class="meta-grid">
+      <div class="meta-item"><strong>Frontend</strong>Flutter 3.x (Dart)</div>
+      <div class="meta-item"><strong>Backend</strong>Node.js Express REST API</div>
+      <div class="meta-item"><strong>Database</strong>PostgreSQL 17 (Port 5433)</div>
+      <div class="meta-item"><strong>Default User</strong>Nadila (nadila@gmail.com)</div>
+    </div>
+  </div>
+
+  <h2>1. Arsitektur Sistem OdoTrack</h2>
+  <p>OdoTrack dirancang dengan konsep <strong>Offline-First Multi-Tier Architecture</strong>. Pengguna di HP tetap dapat menginput servis, menambah motor, dan melihat jadwal pajak tanpa koneksi internet, lalu sistem akan menyinkronkannya secara otomatis ke server PostgreSQL saat jaringan terhubung.</p>
+
+  <div class="diagram-box">
+[ HP / Browser (Flutter Client) ]
+   ├── UI: Dashboard, Kendaraan, Servis, Pengingat, Akun
+   ├── State & Storage: AppDataStore & SharedPreferences (Offline-First)
+   └── Network Client: ApiService (Auto-Probing USB Port, LAN Wi-Fi, Emulator)
+                    │
+                    ▼  (HTTP REST JSON - Port 3000)
+[ Backend Server (Node.js & Express) ]
+   ├── server.js (CORS, 50MB Payload Image Support, Route Handlers)
+   ├── Routers: /auth, /vehicles, /services, /reminders, /profile
+   └── Connection Pool: pg.Pool (Koneksi aman ke PostgreSQL)
+                    │
+                    ▼  (TCP Connection - Port 5433)
+[ Database Server (PostgreSQL 17 Cluster) ]
+   ├── Nama Database: odotrack (User: postgres)
+   └── 5 Tabel Utama: users, user_settings, vehicles, services, reminders
+  </div>
+
+  <h2>2. Di Mana & Bagaimana Database Disimpan?</h2>
+
+  <h3>2.1 Spesifikasi Server Database</h3>
+  <table>
+    <tr><th width="30%">Parameter</th><th>Keterangan Konfigurasi</th></tr>
+    <tr><td><strong>Database Engine</strong></td><td>PostgreSQL 17.6 (64-bit Windows)</td></tr>
+    <tr><td><strong>Port Layanan</strong></td><td><code>5433</code> (dialihkan dari 5432 untuk menghindari lock NAT Windows)</td></tr>
+    <tr><td><strong>Nama Database</strong></td><td><code>odotrack</code></td></tr>
+    <tr><td><strong>Username / Auth</strong></td><td><code>postgres</code> (Local Trust Connection)</td></tr>
+    <tr><td><strong>Lokasi Fisik File</strong></td><td><code>C:\Users\USER\.gemini\antigravity\scratch\pgdata</code></td></tr>
+    <tr><td><strong>File Skema SQL</strong></td><td><code>D:\TB Pmob Odotrack\backend\schema.sql</code></td></tr>
+    <tr><td><strong>File Driver DB</strong></td><td><code>D:\TB Pmob Odotrack\backend\db.js</code> (pg.Pool)</td></tr>
+  </table>
+
+  <h3>2.2 Struktur 5 Tabel Relasional</h3>
+  <table>
+    <tr><th>Nama Tabel</th><th>Primary Key</th><th>Foreign Key</th><th>Deskripsi Fungsi Data</th></tr>
+    <tr><td><code>users</code></td><td><code>id</code> (varchar)</td><td>-</td><td>Menyimpan profil pengguna (nama, email, phone, role, password). Akun default: Nadila.</td></tr>
+    <tr><td><code>user_settings</code></td><td><code>user_id</code> (varchar)</td><td><code>users(id)</code></td><td>Konfigurasi saklar notifikasi H-30, H-7, H-1, servis, pajak, dan suara.</td></tr>
+    <tr><td><code>vehicles</code></td><td><code>id</code> (varchar)</td><td><code>users(id)</code></td><td>Data motor (nama, jenis, tahun, plat BA, odometer KM, status, foto motor Base64).</td></tr>
+    <tr><td><code>services</code></td><td><code>id</code> (varchar)</td><td><code>vehicles(id)</code></td><td>Riwayat servis (jenis pekerjaan, tanggal, KM saat servis, biaya, foto nota bukti).</td></tr>
+    <tr><td><code>reminders</code></td><td><code>id</code> (varchar)</td><td><code>vehicles(id)</code></td><td>Jadwal pengingat servis berkala dan jatuh tempo pajak tahunan/5 tahunan STNK.</td></tr>
+  </table>
+
+  <h3>2.3 Cara Membuka & Mengecek Isi Database</h3>
+  <ul>
+    <li><strong>Menggunakan Terminal <code>psql</code>:</strong>
+      <pre>&amp; "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -p 5433 -d odotrack</pre>
+      Ketik <code>\dt</code> untuk daftar tabel, atau <code>SELECT * FROM users;</code> untuk cek akun.
+    </li>
+    <li><strong>Menggunakan GUI pgAdmin 4:</strong> Buka pgAdmin 4 &gt; Register Server &gt; Host: <code>localhost</code>, Port: <code>5433</code>, Database: <code>odotrack</code>, User: <code>postgres</code>.</li>
+  </ul>
+
+  <div class="page-break"></div>
+
+  <h2>3. Mekanisme Autentikasi, Login, &amp; Validasi</h2>
+
+  <div class="success-box">
+    <strong>Akun Demo Bawaan Pengujian:</strong><br>
+    Email: <code>nadila@gmail.com</code> &nbsp;|&nbsp; Password: <code>123456</code> &nbsp;|&nbsp; Nama: Nadila
+  </div>
+
+  <h3>3.1 Validasi Email Ketat pada Form Login</h3>
+  <ul>
+    <li><strong>Harus Format Email Sah:</strong> Input diperiksa menggunakan pola RFC Regex. Karakter sembarang tanpa <code>@</code> dan tanpa ekstensi domain (misal <code>sheva</code>, <code>budi123</code>, <code>test@</code>) akan langsung diblokir dengan teks merah: <em>"Email harus berformat valid (contoh: nadila@gmail.com)"</em>.</li>
+    <li><strong>Wajib Akun Terdaftar:</strong> Jika email berformat benar namun belum pernah didaftarkan ke sistem, aplikasi memunculkan SnackBar: <em>"Email '...' tidak terdaftar! Gunakan email nadila@gmail.com atau daftar akun baru."</em></li>
+    <li><strong>Verifikasi Password:</strong> Password wajib cocok dengan password akun terdaftar atau default master demo <code>123456</code>.</li>
+  </ul>
+
+  <h3>3.2 Fitur Auto-Login (Ingat Sesi di HP)</h3>
+  <p>Ketika berhasil login, mendaftar akun, atau masuk lewat Google, status <code>isLoggedIn = true</code> langsung disimpan permanen di <code>SharedPreferences</code> HP. Ketika aplikasi ditutup lalu dibuka kembali di HP, aplikasi <strong>langsung membuka Dashboard</strong> tanpa meminta login lagi. Sesi hanya berakhir jika pengguna menekan tombol <strong>"Keluar dari Akun"</strong> pada halaman Profil.</p>
+
+  <h2>4. Kamus Lengkap Endpoint REST API OdoTrack</h2>
+  <p>Server Backend berjalan di: <code>http://localhost:3000/api</code></p>
+
+  <h3>4.1 Health Check Server &amp; Database</h3>
+  <table>
+    <tr><th width="15%">Method</th><th width="35%">Endpoint</th><th>Keterangan &amp; Contoh Respon</th></tr>
+    <tr>
+      <td><span class="badge badge-get">GET</span></td>
+      <td><code>/api/health</code></td>
+      <td>Memeriksa status hidup server Node.js dan koneksi database PostgreSQL.<br>
+      <strong>Respon:</strong> <code>{"status":"ok","service":"OdoTrack Backend API","database":"odotrack"}</code></td>
+    </tr>
+  </table>
+
+  <h3>4.2 Modul Autentikasi Pengguna (<code>/api/auth</code>)</h3>
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Request Body &amp; Deskripsi</th></tr>
+    <tr>
+      <td><span class="badge badge-post">POST</span></td>
+      <td><code>/api/auth/register</code></td>
+      <td><strong>Daftar Akun Baru:</strong><br>
+      <code>{"name":"Nadila","email":"nadila@gmail.com","phone":"081234567890","password":"123"}</code></td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-post">POST</span></td>
+      <td><code>/api/auth/login</code></td>
+      <td><strong>Masuk ke Akun:</strong><br>
+      <code>{"identifier":"nadila@gmail.com","password":"123"}</code></td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-get">GET</span></td>
+      <td><code>/api/auth/me?userId=u_default</code></td>
+      <td>Mengambil info akun yang sedang aktif.</td>
+    </tr>
+  </table>
+
+  <h3>4.3 Modul Kendaraan Motor (<code>/api/vehicles</code>)</h3>
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Deskripsi &amp; Parameter</th></tr>
+    <tr>
+      <td><span class="badge badge-get">GET</span></td>
+      <td><code>/api/vehicles?userId=u_default</code></td>
+      <td>Mengambil semua daftar motor milik pengguna yang tersimpan di PostgreSQL.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-post">POST</span></td>
+      <td><code>/api/vehicles</code></td>
+      <td>Menambah motor baru (nama, tipe, tahun, plat BA, odometer, foto Base64).</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-put">PUT</span></td>
+      <td><code>/api/vehicles/:id</code></td>
+      <td>Memperbarui data motor, mengedit odometer, atau mengganti status aktif.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-delete">DELETE</span></td>
+      <td><code>/api/vehicles/:id</code></td>
+      <td>Menghapus kendaraan beserta riwayat servis yang berelasi.</td>
+    </tr>
+  </table>
+
+  <div class="page-break"></div>
+
+  <h3>4.4 Modul Riwayat Servis (<code>/api/services</code>)</h3>
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Deskripsi &amp; Parameter</th></tr>
+    <tr>
+      <td><span class="badge badge-get">GET</span></td>
+      <td><code>/api/services?vehicleId=1</code></td>
+      <td>Mengambil seluruh riwayat servis motor tertentu (diurutkan tanggal terbaru).</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-post">POST</span></td>
+      <td><code>/api/services</code></td>
+      <td>Mencatat servis baru. <strong>Sistem otomatis mengupdate angka odometer motor &amp; mencatat tanggal servis terakhir!</strong><br>
+      Body: <code>{"vehicleId":"1","jenisServis":"Ganti Oli","kilometer":14000,"biaya":85000,"catatan":"..."}</code></td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-put">PUT</span></td>
+      <td><code>/api/services/:id</code></td>
+      <td>Mengubah isi catatan servis atau biaya.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-delete">DELETE</span></td>
+      <td><code>/api/services/:id</code></td>
+      <td>Menghapus satu riwayat servis.</td>
+    </tr>
+  </table>
+
+  <h3>4.5 Modul Pengingat Servis &amp; Pajak (<code>/api/reminders</code>)</h3>
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Deskripsi &amp; Parameter</th></tr>
+    <tr>
+      <td><span class="badge badge-get">GET</span></td>
+      <td><code>/api/reminders?vehicleId=1</code></td>
+      <td>Mengambil seluruh item pengingat servis &amp; jadwal pajak STNK.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-post">POST</span></td>
+      <td><code>/api/reminders</code></td>
+      <td>Menambah pengingat manual baru (kategori: <code>service</code> atau <code>tax</code>).</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-patch">PATCH</span></td>
+      <td><code>/api/reminders/:id/toggle</code></td>
+      <td>Menghidupkan/mematikan saklar pengingat (Body: <code>{"isEnabled": true/false}</code>).</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-delete">DELETE</span></td>
+      <td><code>/api/reminders/:id</code></td>
+      <td>Menghapus jadwal pengingat.</td>
+    </tr>
+  </table>
+
+  <h3>4.6 Modul Profil &amp; Preferensi Notifikasi (<code>/api/profile</code>)</h3>
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Deskripsi &amp; Parameter</th></tr>
+    <tr>
+      <td><span class="badge badge-get">GET</span></td>
+      <td><code>/api/profile?userId=u_default</code></td>
+      <td>Mengambil profil Nadila dan preferensi waktu peringatan notifikasi.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-put">PUT</span></td>
+      <td><code>/api/profile</code></td>
+      <td>Mengupdate nama pengguna dan peran/status profil.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-put">PUT</span></td>
+      <td><code>/api/profile/settings</code></td>
+      <td>Menyimpan pengaturan notifikasi (H-30, H-7, H-1, servis, pajak, suara).</td>
+    </tr>
+  </table>
+
+  <h2>5. Panduan Menghubungkan HP Android ke Server Laptop</h2>
+  <div class="info-box">
+    <strong>Opsi 1: Menghubungkan Menggunakan Kabel USB (Paling Stabil):</strong><br>
+    Colokkan HP ke laptop via kabel USB dengan opsi <em>USB Debugging</em> aktif, lalu jalankan di terminal laptop:
+    <pre style="margin-top:4px;">adb reverse tcp:3000 tcp:3000</pre>
+    <em>Perintah ini memetakan port 3000 di HP langsung ke server laptop melalui kabel USB!</em>
+  </div>
+
+  <div class="info-box">
+    <strong>Opsi 2: Menghubungkan via Jaringan Wi-Fi Sama:</strong><br>
+    Pastikan HP dan laptop terhubung ke Wi-Fi / Hotspot yang sama. Kode Flutter di <code>api_service.dart</code> secara cerdas akan otomatis mendeteksi URL IP laptop yang merespons (misal: <code>http://10.44.55.223:3000/api</code>).
+  </div>
+
+  <h2>6. Checklist Kelulusan Fitur Aplikasi</h2>
+  <table>
+    <tr><th>Fitur Proyek</th><th>Status</th><th>Implementasi Nyata</th></tr>
+    <tr><td>Kalkulasi Servis Otomatis</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>Menghitung sisa KM vs tanggal, status Aman/Mendekati/Segera Servis.</td></tr>
+    <tr><td>Upload Foto Kamera &amp; Galeri</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>Foto asli sepeda motor dan foto nota bukti servis tersimpan Base64.</td></tr>
+    <tr><td>Pusat Notifikasi &amp; Alert</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>Ikon lonceng merah, notifikasi bertingkat H-30, H-7, H-1, dan keterlambatan.</td></tr>
+    <tr><td>Pintasan Samsat &amp; Google Maps</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>Tombol langsung di kartu pajak membuka Samsat Padang &amp; rute peta.</td></tr>
+    <tr><td>Validasi Email &amp; Password</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>Menolak input asal, mewajibkan format email valid &amp; password cocok.</td></tr>
+    <tr><td>Auto-Login (Session Persistence)</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>Sesi tersimpan permanen di HP tanpa perlu login berulang saat buka app.</td></tr>
+    <tr><td>Backend REST API Node.js</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>15 endpoint REST API Express di port 3000 dengan CORS &amp; auto-sync.</td></tr>
+    <tr><td>Database PostgreSQL 17</td><td><span class="badge badge-success">SELESAI 100%</span></td><td>5 tabel relasional di port 5433 dengan schema.sql dan seed akun Nadila.</td></tr>
+  </table>
+
+  <div style="text-align: center; margin-top: 30px; font-size: 8.5pt; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px;">
+    Dokumentasi Resmi Proyek Tugas Besar Pemrograman Mobile • OdoTrack 2026
+  </div>
+</div>
+
+</body>
+</html>

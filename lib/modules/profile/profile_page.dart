@@ -5,6 +5,7 @@ import '../vehicle/vehicle_list_page.dart';
 import '../dashboard/nearby_locations_page.dart';
 import '../dashboard/reminder_page.dart';
 import '../main_screen.dart';
+import 'package:odotrack/services/app_data_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 
@@ -17,15 +18,6 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  String _userName = 'Nadila Lailany';
-  String _userRole = 'Pemilik Kendaraan Pribadi';
-
-  // Notification settings state
-  bool _notifService = true;
-  bool _notifTax = true;
-  bool _notifH7 = true;
-  bool _soundEnabled = true;
-
   void _showLogoutDialog() {
     showDialog(
       context: context,
@@ -41,6 +33,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
+              AppDataStore.instance.logoutUser();
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const LandingPage()),
@@ -59,8 +52,9 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showEditProfileDialog() {
-    final nameController = TextEditingController(text: _userName);
-    final roleController = TextEditingController(text: _userRole);
+    final store = AppDataStore.instance;
+    final nameController = TextEditingController(text: store.userName);
+    final roleController = TextEditingController(text: store.userRole);
 
     showDialog(
       context: context,
@@ -117,16 +111,15 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             onPressed: () {
               if (nameController.text.trim().isNotEmpty) {
-                setState(() {
-                  _userName = nameController.text.trim();
-                  _userRole = roleController.text.trim().isNotEmpty
-                      ? roleController.text.trim()
-                      : 'Pemilik Kendaraan Pribadi';
-                });
+                final name = nameController.text.trim();
+                final role = roleController.text.trim().isNotEmpty
+                    ? roleController.text.trim()
+                    : 'Pemilik Kendaraan Pribadi';
+                store.updateProfile(name, role);
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Profil berhasil diperbarui!'),
+                    content: Text('Profil berhasil diperbarui dan tersinkronisasi!'),
                     backgroundColor: AppColors.success,
                     behavior: SnackBarBehavior.floating,
                   ),
@@ -141,6 +134,14 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _showNotificationSettingsSheet() {
+    final store = AppDataStore.instance;
+    bool service = store.notifService;
+    bool tax = store.notifTax;
+    bool h7 = store.notifH7;
+    bool h30 = store.notifH30;
+    bool h1 = store.notifH1;
+    bool sound = store.soundEnabled;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -166,7 +167,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 16),
               const Text(
-                'Pengaturan Notifikasi Pengingat',
+                'Pengaturan Notifikasi Pengingat (FR-10)',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -175,7 +176,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Atur kapan dan bagaimana Anda ingin diingatkan tentang servis dan pajak.',
+                'Atur jenjang notifikasi bertingkat: H-30, H-7, dan H-1.',
                 style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 20),
@@ -190,10 +191,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   'Beri tahu saat mendekati target kilometer',
                   style: TextStyle(fontSize: 12.5),
                 ),
-                value: _notifService,
+                value: service,
                 onChanged: (val) {
-                  setSheetState(() => _notifService = val);
-                  setState(() => _notifService = val);
+                  setSheetState(() => service = val);
                 },
               ),
               const Divider(height: 1),
@@ -208,28 +208,63 @@ class _ProfilePageState extends State<ProfilePage> {
                   'Beri tahu saat mendekati jatuh tempo tahunan',
                   style: TextStyle(fontSize: 12.5),
                 ),
-                value: _notifTax,
+                value: tax,
                 onChanged: (val) {
-                  setSheetState(() => _notifTax = val);
-                  setState(() => _notifTax = val);
+                  setSheetState(() => tax = val);
                 },
               ),
               const Divider(height: 1),
+              // FR-10: Tiered Notification (H-30)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeTrackColor: AppColors.primary,
                 title: const Text(
-                  'Peringatan Dini (H-7)',
+                  'Peringatan Awal (H-30)',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Notifikasi persiapan 1 bulan sebelum jatuh tempo',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: h30,
+                onChanged: (val) {
+                  setSheetState(() => h30 = val);
+                },
+              ),
+              const Divider(height: 1),
+              // FR-10: Tiered Notification (H-7)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeTrackColor: AppColors.primary,
+                title: const Text(
+                  'Peringatan Menengah (H-7)',
                   style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                 ),
                 subtitle: const Text(
                   'Notifikasi seminggu sebelum jatuh tempo',
                   style: TextStyle(fontSize: 12.5),
                 ),
-                value: _notifH7,
+                value: h7,
                 onChanged: (val) {
-                  setSheetState(() => _notifH7 = val);
-                  setState(() => _notifH7 = val);
+                  setSheetState(() => h7 = val);
+                },
+              ),
+              const Divider(height: 1),
+              // FR-10: Tiered Notification (H-1)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeTrackColor: AppColors.primary,
+                title: const Text(
+                  'Peringatan Kritis (H-1)',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Notifikasi mendesak satu hari sebelum jatuh tempo',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: h1,
+                onChanged: (val) {
+                  setSheetState(() => h1 = val);
                 },
               ),
               const Divider(height: 1),
@@ -244,10 +279,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   'Nyalakan efek suara untuk pengingat penting',
                   style: TextStyle(fontSize: 12.5),
                 ),
-                value: _soundEnabled,
+                value: sound,
                 onChanged: (val) {
-                  setSheetState(() => _soundEnabled = val);
-                  setState(() => _soundEnabled = val);
+                  setSheetState(() => sound = val);
                 },
               ),
               const SizedBox(height: 24),
@@ -263,10 +297,18 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                   onPressed: () {
+                    store.updateNotificationSettings(
+                      service: service,
+                      tax: tax,
+                      h7: h7,
+                      h30: h30,
+                      h1: h1,
+                      sound: sound,
+                    );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Pengaturan notifikasi berhasil disimpan!'),
+                        content: Text('Pengaturan notifikasi bertingkat berhasil disimpan!'),
                         backgroundColor: AppColors.success,
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -287,329 +329,339 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: Column(
-        children: [
-          // ─── Header & Profile Card Stack ─────────────────────────
-          Stack(
-            clipBehavior: Clip.none,
+    return ListenableBuilder(
+      listenable: AppDataStore.instance,
+      builder: (context, _) {
+        final store = AppDataStore.instance;
+
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          body: Column(
             children: [
-              // Blue Header Background
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.only(
-                  top: MediaQuery.of(context).padding.top + 16,
-                  bottom: 60,
-                ),
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(28),
-                  ),
-                ),
-                child: const Center(
-                  child: Text(
-                    'Profil Akun',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+              // ─── Header & Profile Card Stack ─────────────────────────
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 16,
+                      bottom: 60,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(28),
+                      ),
+                    ),
+                    child: const Center(
+                      child: Text(
+                        'Profil Akun',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+
+                  // Profile Card
+                  Positioned(
+                    bottom: -36,
+                    left: 20,
+                    right: 20,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primaryLight,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.person_outline_rounded,
+                              color: AppColors.primary,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  store.userName,
+                                  style: const TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  store.userRole,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          InkWell(
+                            onTap: _showEditProfileDialog,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
 
-              // Profile Card (floating slightly below header)
-              Positioned(
-                bottom: -36,
-                left: 20,
-                right: 20,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      // Avatar circle
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEEF2FF),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.person_outline_rounded,
-                          color: Color(0xFF4F46E5),
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
+              const SizedBox(height: 52),
 
-                      // User info
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _userName,
-                              style: const TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF1E293B),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _userRole,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.grey.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
+              // ─── Menu Options ─────────────────────────────────────────
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  children: [
+                    const Text(
+                      'Pengaturan',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textSecondary,
+                        letterSpacing: 0.5,
                       ),
+                    ),
+                    const SizedBox(height: 10),
 
-                      // Edit button
-                      InkWell(
-                        onTap: _showEditProfileDialog,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                    _buildMenuItem(
+                      icon: Icons.two_wheeler_outlined,
+                      iconBg: const Color(0xFFEFF6FF),
+                      iconColor: const Color(0xFF2563EB),
+                      title: 'Data Kendaraan Saya',
+                      subtitle: 'Kelola daftar & status motor aktif',
+                      onTap: () {
+                        if (widget.isEmbedded) {
+                          MainScreen.switchTab(context, 1);
+                        } else {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const VehicleListPage()),
+                          );
+                        }
+                      },
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    _buildMenuItem(
+                      icon: Icons.place_outlined,
+                      iconBg: const Color(0xFFECFDF5),
+                      iconColor: const Color(0xFF059669),
+                      title: 'Cari Bengkel & Samsat Terdekat',
+                      subtitle: 'Radar lokasi dan rute Google Maps',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NearbyLocationsPage(),
                           ),
-                          child: const Icon(
-                            Icons.edit_outlined,
-                            size: 18,
-                            color: Color(0xFF64748B),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    _buildMenuItem(
+                      icon: Icons.notifications_none_rounded,
+                      iconBg: const Color(0xFFFFFBEB),
+                      iconColor: const Color(0xFFD97706),
+                      title: 'Pengaturan Notifikasi Pengingat',
+                      subtitle: 'Konfigurasi alert H-30, H-7, dan H-1',
+                      onTap: _showNotificationSettingsSheet,
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    const Text(
+                      'Tentang Aplikasi',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textSecondary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    _buildMenuItem(
+                      icon: Icons.info_outline_rounded,
+                      iconBg: const Color(0xFFF1F5F9),
+                      iconColor: const Color(0xFF475569),
+                      title: 'Tentang OdoTrack',
+                      subtitle: 'Informasi versi dan pengembang',
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.borderLight,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'v1.0.0',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AboutPage()),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    _buildMenuItem(
+                      icon: Icons.logout_rounded,
+                      iconBg: AppColors.errorLight,
+                      iconColor: AppColors.error,
+                      title: 'Keluar dari Akun',
+                      subtitle: 'Selesaikan sesi dan kembali ke awal',
+                      titleColor: AppColors.error,
+                      onTap: _showLogoutDialog,
+                    ),
+
+                    const SizedBox(height: 28),
+                  ],
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 50),
-
-          // ─── Menu Items ──────────────────────────────────────────
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Section: Pengaturan
-                  const Text(
-                    'Pengaturan',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  _buildMenuItem(
-                    icon: Icons.two_wheeler_rounded,
-                    iconBgColor: const Color(0xFFEDE9FE),
-                    iconColor: const Color(0xFF7C3AED),
-                    title: 'Data Kendaraan Saya',
-                    onTap: () {
-                      if (widget.isEmbedded) {
-                        MainScreen.switchTab(context, 1);
-                      } else {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const VehicleListPage(),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  _buildMenuItem(
-                    icon: Icons.location_on_outlined,
-                    iconBgColor: const Color(0xFFE0F2FE),
-                    iconColor: const Color(0xFF0284C7),
-                    title: 'Cari Bengkel & Samsat Terdekat',
-                    onTap: () {
-                      Navigator.push(
+          bottomNavigationBar: widget.isEmbedded
+              ? null
+              : AppBottomNavBar(
+                  currentIndex: 3,
+                  onTap: (index) {
+                    if (index == 0) {
+                      Navigator.pop(context);
+                    } else if (index == 1) {
+                      Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const NearbyLocationsPage(),
+                          builder: (context) => const VehicleListPage(),
                         ),
                       );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  _buildMenuItem(
-                    icon: Icons.notifications_none_rounded,
-                    iconBgColor: const Color(0xFFFEF3C7),
-                    iconColor: const Color(0xFFD97706),
-                    title: 'Pengaturan Notifikasi Pengingat',
-                    onTap: _showNotificationSettingsSheet,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Section: Tentang Aplikasi
-                  const Text(
-                    'Tentang Aplikasi',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  _buildMenuItem(
-                    icon: Icons.info_outline_rounded,
-                    iconBgColor: const Color(0xFFF1F5F9),
-                    iconColor: const Color(0xFF64748B),
-                    title: 'Tentang OdoTrack',
-                    trailingText: 'v1.0',
-                    onTap: () {
-                      Navigator.push(
+                    } else if (index == 2) {
+                      Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const AboutPage(),
+                          builder: (context) => const ReminderPage(),
                         ),
                       );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  _buildMenuItem(
-                    icon: Icons.logout_rounded,
-                    iconBgColor: const Color(0xFFFEE2E2),
-                    iconColor: const Color(0xFFEF4444),
-                    title: 'Keluar dari Akun',
-                    onTap: _showLogoutDialog,
-                  ),
-                  const SizedBox(height: 32),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-
-      // ─── Bottom Navigation Bar ─────────────────────────────────
-      bottomNavigationBar: widget.isEmbedded
-          ? null
-          : AppBottomNavBar(
-              currentIndex: 3,
-              onTap: (idx) {
-                if (idx == 0) {
-                  Navigator.pop(context);
-                } else if (idx == 1) {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const VehicleListPage()),
-                  );
-                } else if (idx == 2) {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ReminderPage()),
-                  );
-                }
-              },
-            ),
+                    }
+                  },
+                ),
+        );
+      },
     );
   }
 
   Widget _buildMenuItem({
     required IconData icon,
-    required Color iconBgColor,
+    required Color iconBg,
     required Color iconColor,
     required String title,
-    String? trailingText,
+    required String subtitle,
+    Color titleColor = const Color(0xFF1E293B),
+    Widget? trailing,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF1F5F9)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderLight),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: iconBgColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E293B),
-                  ),
-                ),
-              ),
-              if (trailingText != null) ...[
-                Text(
-                  trailingText,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey.shade400,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.grey.shade400,
-                size: 20,
-              ),
-            ],
+        ],
+      ),
+      child: ListTile(
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: iconBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: iconColor, size: 22),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+            color: titleColor,
           ),
         ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade500,
+          ),
+        ),
+        trailing: trailing ??
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: Colors.grey,
+              size: 20,
+            ),
       ),
     );
   }

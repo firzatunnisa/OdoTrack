@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
+import 'package:odotrack/services/app_data_store.dart';
 import 'register_page.dart';
 import 'forgot_password_page.dart';
 import 'widgets/google_sign_in_sheet.dart';
@@ -20,15 +21,67 @@ class _LoginPageState extends State<LoginPage> {
 
   void _handleLogin() {
     if (_formKey.currentState!.validate()) {
+      final identifier = _identifierController.text.trim();
+      final enteredPassword = _passwordController.text;
+
+      // 1. Verifikasi Email: Harus email terdaftar (nadila@gmail.com atau akun yang dibuat)
+      if (!AppDataStore.instance.verifyEmail(identifier)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Email "$identifier" tidak terdaftar! Gunakan email nadila@gmail.com atau daftar akun baru.',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      // 2. Real Password Verification (Default: 123456 or registered password)
+      if (!AppDataStore.instance.verifyPassword(enteredPassword)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.lock_outline, color: Colors.white, size: 20),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Password salah! Silakan periksa kembali password Anda.',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      AppDataStore.instance.loginUser(identifier);
+      final currentName = AppDataStore.instance.userName;
+
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const MainScreen()),
         (route) => false,
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Berhasil masuk! Selamat datang kembali, Nadila 👋'),
-          backgroundColor: Color(0xFF10B981),
+        SnackBar(
+          content: Text('Berhasil masuk! Selamat datang kembali, $currentName 👋'),
+          backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -112,9 +165,9 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 22),
 
-                          // Email / Nomor Telepon
+                          // Alamat Email
                           const Text(
-                            'Email atau Nomor Telepon',
+                            'Alamat Email',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -124,20 +177,19 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _identifierController,
-                            keyboardType: TextInputType.text,
+                            keyboardType: TextInputType.emailAddress,
                             decoration: _buildInputDecoration(
-                              hint: 'Email atau No. HP (misal: 0812...)',
+                              hint: 'Email (misal: nadila@gmail.com)',
                               icon: Icons.alternate_email,
                             ),
                             validator: (v) {
                               if (v == null || v.trim().isEmpty) {
-                                return 'Masukkan alamat email atau nomor telepon';
+                                return 'Alamat email wajib diisi';
                               }
                               final trimmed = v.trim();
-                              final isPhone = RegExp(r'^[0-9+]{8,15}$').hasMatch(trimmed);
-                              final isEmail = trimmed.contains('@') && trimmed.contains('.');
-                              if (!isPhone && !isEmail) {
-                                return 'Masukkan email atau nomor telepon yang valid';
+                              final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+                              if (!emailRegex.hasMatch(trimmed) || !trimmed.contains('@')) {
+                                return 'Email harus berformat valid (contoh: nadila@gmail.com)';
                               }
                               return null;
                             },

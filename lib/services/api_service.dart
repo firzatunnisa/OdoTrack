@@ -1,0 +1,357 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import '../modules/vehicle/vehicle_model.dart';
+import '../modules/service/service_record.dart';
+import '../modules/dashboard/models/reminder_model.dart';
+
+class ApiService {
+  static final ApiService instance = ApiService._internal();
+  ApiService._internal();
+
+  /// Menentukan URL backend:
+  /// - Web / Desktop: http://localhost:3000/api
+  /// - Android Emulator: http://10.0.2.2:3000/api
+  static String get defaultBaseUrl {
+    if (kIsWeb) return 'http://localhost:3000/api';
+    return defaultTargetPlatform == TargetPlatform.android
+        ? 'http://10.0.2.2:3000/api'
+        : 'http://localhost:3000/api';
+  }
+
+  String baseUrl = defaultBaseUrl;
+  final Duration timeoutDuration = const Duration(seconds: 4);
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+
+  /// Memeriksa apakah backend PostgreSQL aktif (otomatis deteksi USB ADB reverse, Wi-Fi LAN, atau Emulator)
+  Future<bool> checkHealth() async {
+    final candidateUrls = [
+      baseUrl,
+      'http://localhost:3000/api',
+      'http://10.44.55.223:3000/api',
+      'http://10.0.2.2:3000/api',
+    ];
+
+    for (final candidate in candidateUrls.toSet()) {
+      try {
+        final res = await http.get(Uri.parse('$candidate/health')).timeout(const Duration(seconds: 2));
+        if (res.statusCode == 200) {
+          baseUrl = candidate;
+          return true;
+        }
+      } catch (_) {
+        // Coba kandidat berikutnya
+      }
+    }
+    return false;
+  }
+
+  // --- AUTH ---
+  Future<Map<String, dynamic>?> register({
+    required String name,
+    required String email,
+    String phone = '',
+  }) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/register'),
+            headers: _headers,
+            body: jsonEncode({
+              'name': name,
+              'email': email,
+              'phone': phone,
+            }),
+          )
+          .timeout(timeoutDuration);
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        return jsonDecode(res.body)['data'];
+      }
+    } catch (e) {
+      debugPrint('[ApiService] register error: $e');
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> login(String identifier) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/login'),
+            headers: _headers,
+            body: jsonEncode({'identifier': identifier}),
+          )
+          .timeout(timeoutDuration);
+      if (res.statusCode == 200) {
+        return jsonDecode(res.body)['data'];
+      }
+    } catch (e) {
+      debugPrint('[ApiService] login error: $e');
+    }
+    return null;
+  }
+
+  // --- VEHICLES ---
+  Future<List<Vehicle>?> fetchVehicles() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/vehicles'), headers: _headers).timeout(timeoutDuration);
+      if (res.statusCode == 200) {
+        final List list = jsonDecode(res.body)['data'];
+        return list.map((item) {
+          return Vehicle(
+            id: item['id'].toString(),
+            name: item['name'] ?? '',
+            type: item['type'] ?? '',
+            year: int.tryParse(item['year']?.toString() ?? '2021') ?? 2021,
+            plate: item['plate'] ?? '',
+            odometer: int.tryParse(item['odometer']?.toString() ?? '0') ?? 0,
+            isActive: item['is_active'] != false,
+            customStatusMessage: item['status_message'],
+            lastServiceDate: item['last_service_date'] != null
+                ? DateTime.tryParse(item['last_service_date'])
+                : null,
+            imagePath: item['image_path'],
+          );
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchVehicles error: $e');
+    }
+    return null;
+  }
+
+  Future<bool> saveVehicle(Vehicle v) async {
+    try {
+      final body = jsonEncode({
+        'id': v.id,
+        'name': v.name,
+        'type': v.type,
+        'year': v.year,
+        'plate': v.plate,
+        'odometer': v.odometer,
+        'isActive': v.isActive,
+        'statusMessage': v.statusMessage,
+        'imagePath': v.imagePath,
+      });
+
+      // Try PUT first, fallback to POST
+      var res = await http.put(Uri.parse('$baseUrl/vehicles/${v.id}'), headers: _headers, body: body).timeout(timeoutDuration);
+      if (res.statusCode == 404) {
+        res = await http.post(Uri.parse('$baseUrl/vehicles'), headers: _headers, body: body).timeout(timeoutDuration);
+      }
+      return res.statusCode == 200 || res.statusCode == 201;
+    } catch (e) {
+      debugPrint('[ApiService] saveVehicle error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteVehicle(String id) async {
+    try {
+      final res = await http.delete(Uri.parse('$baseUrl/vehicles/$id'), headers: _headers).timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] deleteVehicle error: $e');
+      return false;
+    }
+  }
+
+  // --- SERVICES ---
+  Future<List<ServiceRecord>?> fetchServices() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/services'), headers: _headers).timeout(timeoutDuration);
+      if (res.statusCode == 200) {
+        final List list = jsonDecode(res.body)['data'];
+        return list.map((item) {
+          return ServiceRecord(
+            id: item['id'].toString(),
+            vehicleId: item['vehicle_id']?.toString() ?? '1',
+            jenisServis: item['jenis_servis'] ?? '',
+            tanggal: DateTime.tryParse(item['tanggal']?.toString() ?? '') ?? DateTime.now(),
+            kilometer: int.tryParse(item['kilometer']?.toString() ?? '0') ?? 0,
+            biaya: int.tryParse(item['biaya']?.toString() ?? '0') ?? 0,
+            catatan: item['catatan'] ?? '',
+            notaImagePath: item['nota_image_path'],
+          );
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchServices error: $e');
+    }
+    return null;
+  }
+
+  Future<bool> saveService(ServiceRecord s) async {
+    try {
+      final body = jsonEncode({
+        'id': s.id,
+        'vehicleId': s.vehicleId,
+        'jenisServis': s.jenisServis,
+        'tanggal': s.tanggal.toIso8601String().split('T').first,
+        'kilometer': s.kilometer,
+        'biaya': s.biaya,
+        'catatan': s.catatan,
+        'notaImagePath': s.notaImagePath,
+      });
+
+      var res = await http.put(Uri.parse('$baseUrl/services/${s.id}'), headers: _headers, body: body).timeout(timeoutDuration);
+      if (res.statusCode == 404) {
+        res = await http.post(Uri.parse('$baseUrl/services'), headers: _headers, body: body).timeout(timeoutDuration);
+      }
+      return res.statusCode == 200 || res.statusCode == 201;
+    } catch (e) {
+      debugPrint('[ApiService] saveService error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteService(String id) async {
+    try {
+      final res = await http.delete(Uri.parse('$baseUrl/services/$id'), headers: _headers).timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] deleteService error: $e');
+      return false;
+    }
+  }
+
+  // --- REMINDERS ---
+  Future<List<ReminderModel>?> fetchReminders() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/reminders'), headers: _headers).timeout(timeoutDuration);
+      if (res.statusCode == 200) {
+        final List list = jsonDecode(res.body)['data'];
+        return list.map((item) {
+          return ReminderModel(
+            id: item['id'].toString(),
+            vehicleId: item['vehicle_id']?.toString() ?? '1',
+            title: item['title'] ?? '',
+            category: item['category'] ?? 'service',
+            vehicleName: 'Sepeda Motor',
+            targetKm: item['target_km'] != null ? int.tryParse(item['target_km'].toString()) : null,
+            currentKm: item['current_km'] != null ? int.tryParse(item['current_km'].toString()) : null,
+            dueDate: item['due_date'] != null ? DateTime.tryParse(item['due_date'].toString()) : null,
+            status: item['status'] ?? 'safe',
+            description: item['description'] ?? '',
+            isEnabled: item['is_enabled'] != false,
+          );
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchReminders error: $e');
+    }
+    return null;
+  }
+
+  Future<bool> saveReminder(ReminderModel r) async {
+    try {
+      final body = jsonEncode({
+        'id': r.id,
+        'vehicleId': r.vehicleId,
+        'title': r.title,
+        'category': r.category,
+        'targetKm': r.targetKm,
+        'currentKm': r.currentKm,
+        'dueDate': r.dueDate?.toIso8601String().split('T').first,
+        'status': r.status,
+        'description': r.description,
+        'isEnabled': r.isEnabled,
+      });
+
+      var res = await http.post(Uri.parse('$baseUrl/reminders'), headers: _headers, body: body).timeout(timeoutDuration);
+      return res.statusCode == 200 || res.statusCode == 201;
+    } catch (e) {
+      debugPrint('[ApiService] saveReminder error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> toggleReminder(String id, bool isEnabled) async {
+    try {
+      final res = await http
+          .patch(
+            Uri.parse('$baseUrl/reminders/$id/toggle'),
+            headers: _headers,
+            body: jsonEncode({'isEnabled': isEnabled}),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] toggleReminder error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteReminder(String id) async {
+    try {
+      final res = await http.delete(Uri.parse('$baseUrl/reminders/$id'), headers: _headers).timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] deleteReminder error: $e');
+      return false;
+    }
+  }
+
+  // --- PROFILE & SETTINGS ---
+  Future<Map<String, dynamic>?> fetchProfile() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/profile'), headers: _headers).timeout(timeoutDuration);
+      if (res.statusCode == 200) {
+        return jsonDecode(res.body)['data'];
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchProfile error: $e');
+    }
+    return null;
+  }
+
+  Future<bool> updateProfile(String name, String role) async {
+    try {
+      final res = await http
+          .put(
+            Uri.parse('$baseUrl/profile'),
+            headers: _headers,
+            body: jsonEncode({'name': name, 'role': role}),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] updateProfile error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> updateSettings({
+    required bool service,
+    required bool tax,
+    required bool h7,
+    required bool h30,
+    required bool h1,
+    required bool sound,
+  }) async {
+    try {
+      final res = await http
+          .put(
+            Uri.parse('$baseUrl/profile/settings'),
+            headers: _headers,
+            body: jsonEncode({
+              'notifService': service,
+              'notifTax': tax,
+              'notifH7': h7,
+              'notifH30': h30,
+              'notifH1': h1,
+              'soundEnabled': sound,
+            }),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] updateSettings error: $e');
+      return false;
+    }
+  }
+}

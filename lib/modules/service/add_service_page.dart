@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:odotrack/modules/service/service_record.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/utils/formatters.dart';
+import 'package:odotrack/utils/image_helper.dart';
 
 class AddServicePage extends StatefulWidget {
   final int lastOdometer;
+  final ServiceRecord? existingRecord;
+  final String? defaultVehicleId;
 
   const AddServicePage({
     super.key,
     this.lastOdometer = 12450,
+    this.existingRecord,
+    this.defaultVehicleId,
   });
 
   @override
@@ -16,19 +24,37 @@ class AddServicePage extends StatefulWidget {
 
 class _AddServicePageState extends State<AddServicePage> {
   late DateTime _selectedDate;
+  late String _selectedVehicleId;
   final TextEditingController _dateController = TextEditingController();
   final TextEditingController _typeController = TextEditingController(text: 'Servis Ringan');
   final TextEditingController _kmController = TextEditingController();
   final TextEditingController _costController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
+  String? _notaPhoto; // FR-07: Lampiran Foto Nota / Bukti Servis
   String? _kmErrorText;
   String? _costErrorText;
+
+  bool get isEdit => widget.existingRecord != null;
 
   @override
   void initState() {
     super.initState();
-    _selectedDate = DateTime.now();
+    _selectedVehicleId = widget.existingRecord?.vehicleId ??
+        widget.defaultVehicleId ??
+        AppDataStore.instance.activeVehicleId;
+
+    if (isEdit) {
+      final rec = widget.existingRecord!;
+      _selectedDate = rec.tanggal;
+      _typeController.text = rec.jenisServis;
+      _kmController.text = Formatters.number(rec.kilometer);
+      _costController.text = Formatters.number(rec.biaya);
+      _noteController.text = rec.catatan;
+      _notaPhoto = rec.notaImagePath;
+    } else {
+      _selectedDate = DateTime.now();
+    }
     _dateController.text = Formatters.date(_selectedDate);
   }
 
@@ -52,7 +78,7 @@ class _AddServicePageState extends State<AddServicePage> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF6C4DFF),
+              primary: AppColors.primary,
               onPrimary: Colors.white,
               onSurface: Colors.black,
             ),
@@ -69,7 +95,6 @@ class _AddServicePageState extends State<AddServicePage> {
     }
   }
 
-  // Frame 07: Pilih Jenis Servis (Bottom Sheet)
   void _showServiceTypeSheet() {
     showModalBottomSheet(
       context: context,
@@ -131,7 +156,7 @@ class _AddServicePageState extends State<AddServicePage> {
             Icon(
               icon,
               size: 20,
-              color: isSelected ? const Color(0xFF6C4DFF) : Colors.black54,
+              color: isSelected ? AppColors.primary : Colors.black54,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -139,20 +164,117 @@ class _AddServicePageState extends State<AddServicePage> {
                 title,
                 style: TextStyle(
                   fontSize: 15,
-                  color: isSelected ? const Color(0xFF6C4DFF) : Colors.black87,
+                  color: isSelected ? AppColors.primary : Colors.black87,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle, color: Color(0xFF6C4DFF), size: 20),
+              const Icon(Icons.check_circle, color: AppColors.primary, size: 20),
           ],
         ),
       ),
     );
   }
 
-  // Frame 09: Pop up Berhasil Simpan
+  /// FR-07: Real image pick for nota photo
+  Future<void> _pickNota(ImageSource source) async {
+    final base64 = await ImageHelper.pickImageAsBase64(source);
+    if (base64 != null) {
+      setState(() => _notaPhoto = base64);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto nota berhasil dilampirkan!'),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  /// FR-07: Dialog Lampiran Foto Nota / Bukti Servis
+  void _showNotaPickerDialog() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Lampirkan Foto Nota Servis',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Unggah bukti nota untuk memudahkan klaim garansi & tracking biaya riil.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primaryLight,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.camera_alt, color: AppColors.primary),
+                ),
+                title: const Text('Foto Nota Langsung (Kamera)', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Jepret bukti pembayaran fisik', style: TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickNota(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primaryLight,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
+                ),
+                title: const Text('Pilih File dari Galeri', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Pilih foto kwitansi/nota bengkel', style: TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickNota(ImageSource.gallery);
+                },
+              ),
+              if (_notaPhoto != null)
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.errorLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.delete_outline, color: AppColors.error),
+                  ),
+                  title: const Text('Hapus Foto Nota', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _notaPhoto = null;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showSuccessDialog(ServiceRecord record) {
     showDialog(
       context: context,
@@ -170,21 +292,23 @@ class _AddServicePageState extends State<AddServicePage> {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: Colors.green.shade50,
+                    color: AppColors.successLight,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_circle, color: Color(0xFF12B76A), size: 54),
+                  child: const Icon(Icons.check_circle, color: AppColors.success, size: 54),
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Berhasil!',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+                Text(
+                  isEdit ? 'Berhasil Diperbarui!' : 'Berhasil!',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Data riwayat servis Anda telah\nberhasil disimpan.',
+                Text(
+                  isEdit
+                      ? 'Data riwayat servis Anda telah berhasil diperbarui.'
+                      : 'Data riwayat servis Anda telah berhasil disimpan.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.black54, fontSize: 13, height: 1.4),
+                  style: const TextStyle(color: Colors.black54, fontSize: 13, height: 1.4),
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
@@ -192,17 +316,17 @@ class _AddServicePageState extends State<AddServicePage> {
                   height: 48,
                   child: ElevatedButton(
                     onPressed: () {
-                      Navigator.pop(dialogContext); // Tutup dialog
-                      Navigator.pop(context, record); // Kembali ke Riwayat Servis membawa data baru
+                      Navigator.pop(dialogContext);
+                      Navigator.pop(context, record);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6C4DFF),
+                      backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 0,
                     ),
                     child: const Text(
-                      'Selesai',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                      'Lihat Riwayat',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
                     ),
                   ),
                 ),
@@ -216,7 +340,7 @@ class _AddServicePageState extends State<AddServicePage> {
 
   IconData _getIconForType(String type) {
     if (type.contains('Oli')) return Icons.oil_barrel_outlined;
-    if (type.contains('Rem') || type.contains('Suku Cadang')) return Icons.settings_outlined;
+    if (type.contains('Suku Cadang') || type.contains('Rem')) return Icons.settings_outlined;
     if (type.contains('Besar')) return Icons.handyman_outlined;
     return Icons.build_outlined;
   }
@@ -227,7 +351,6 @@ class _AddServicePageState extends State<AddServicePage> {
       _costErrorText = null;
     });
 
-    // Validasi Kilometer
     String kmRaw = _kmController.text.trim().replaceAll('.', '').replaceAll(',', '');
     if (kmRaw.isEmpty) {
       setState(() => _kmErrorText = 'Kilometer wajib diisi.');
@@ -240,15 +363,14 @@ class _AddServicePageState extends State<AddServicePage> {
       return;
     }
 
-    // Frame 06: Validasi Error Kilometer tidak boleh lebih kecil dari entri sebelumnya
-    if (km < widget.lastOdometer) {
+    // FR-14: Validasi kilometer tidak boleh lebih kecil dari entri sebelumnya
+    if (!isEdit && km < widget.lastOdometer) {
       setState(() {
         _kmErrorText = 'Kilometer tidak boleh lebih kecil dari entri sebelumnya (${Formatters.number(widget.lastOdometer)} km).';
       });
       return;
     }
 
-    // Validasi Biaya
     String costRaw = _costController.text.trim().replaceAll('.', '').replaceAll(',', '');
     if (costRaw.isEmpty) {
       setState(() => _costErrorText = 'Biaya servis wajib diisi.');
@@ -261,31 +383,40 @@ class _AddServicePageState extends State<AddServicePage> {
       return;
     }
 
-    // Bentuk record baru
     final newRecord = ServiceRecord(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: widget.existingRecord?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      vehicleId: _selectedVehicleId,
       jenisServis: _typeController.text,
       tanggal: _selectedDate,
       kilometer: km,
       biaya: cost,
       catatan: _noteController.text.trim().isEmpty ? 'Servis berkala rutin' : _noteController.text.trim(),
       icon: _getIconForType(_typeController.text),
+      notaImagePath: _notaPhoto,
     );
+
+    if (isEdit) {
+      AppDataStore.instance.updateService(newRecord);
+    } else {
+      AppDataStore.instance.addService(newRecord);
+    }
 
     _showSuccessDialog(newRecord);
   }
 
   @override
   Widget build(BuildContext context) {
+    final vehicles = AppDataStore.instance.vehicles;
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: const Text(
-          'Tambah Riwayat Servis',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+        title: Text(
+          isEdit ? 'Ubah Riwayat Servis' : 'Tambah Riwayat Servis',
+          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
           IconButton(
@@ -299,16 +430,45 @@ class _AddServicePageState extends State<AddServicePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Vehicle Selection
+            if (vehicles.length > 1) ...[
+              _buildLabel('Pilih Kendaraan'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9F9FB),
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: _selectedVehicleId,
+                    items: vehicles
+                        .map((v) => DropdownMenuItem(
+                              value: v.id,
+                              child: Text('${v.name} (${v.plate})', style: const TextStyle(fontSize: 14)),
+                            ))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedVehicleId = val);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
+
             // Field 1: Tanggal Servis
             _buildLabel('Tanggal Servis'),
             const SizedBox(height: 8),
-            TextField(
+            TextFormField(
               controller: _dateController,
               readOnly: true,
               onTap: () => _selectDate(context),
               decoration: _inputDecoration(
-                filled: true,
-                suffixIcon: const Icon(Icons.calendar_today_outlined, size: 20, color: Color(0xFF6C4DFF)),
+                suffixIcon: const Icon(Icons.calendar_today_outlined, size: 20, color: AppColors.primary),
               ),
             ),
             const SizedBox(height: 18),
@@ -316,121 +476,132 @@ class _AddServicePageState extends State<AddServicePage> {
             // Field 2: Jenis Servis
             _buildLabel('Jenis Servis'),
             const SizedBox(height: 8),
-            TextField(
+            TextFormField(
               controller: _typeController,
               readOnly: true,
               onTap: _showServiceTypeSheet,
               decoration: _inputDecoration(
-                filled: true,
-                suffixIcon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF6C4DFF)),
+                suffixIcon: const Icon(Icons.keyboard_arrow_down, size: 24, color: Colors.grey),
               ),
             ),
             const SizedBox(height: 18),
 
-            // Field 3: Kilometer (Odometer) - Frame 05 & 06
-            _buildLabel('Kilometer (Odometer)'),
+            // Field 3: Kilometer Kendaraan
+            _buildLabel('Kilometer Kendaraan'),
             const SizedBox(height: 8),
-            TextField(
+            TextFormField(
               controller: _kmController,
               keyboardType: TextInputType.number,
-              decoration: _inputDecoration(
-                hint: 'Contoh: 12500',
-                filled: true,
-                isError: _kmErrorText != null,
-                borderColor: _kmErrorText != null ? Colors.red : Colors.transparent,
-              ),
               onChanged: (_) {
-                if (_kmErrorText != null) {
-                  setState(() => _kmErrorText = null);
-                }
+                if (_kmErrorText != null) setState(() => _kmErrorText = null);
               },
-            ),
-            if (_kmErrorText != null) ...[
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.error_outline, color: Colors.red, size: 14),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      _kmErrorText!,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
-                  ),
-                ],
+              decoration: _inputDecoration(
+                hint: '12.450',
+                suffixText: 'km',
+                errorText: _kmErrorText,
               ),
-            ],
+            ),
             const SizedBox(height: 18),
 
             // Field 4: Biaya Servis
-            _buildLabel('Biaya Servis (Rp)'),
+            _buildLabel('Biaya Servis'),
             const SizedBox(height: 8),
-            TextField(
+            TextFormField(
               controller: _costController,
               keyboardType: TextInputType.number,
-              decoration: _inputDecoration(
-                hint: 'Contoh: 250000',
-                filled: true,
-                isError: _costErrorText != null,
-                borderColor: _costErrorText != null ? Colors.red : Colors.transparent,
-              ),
               onChanged: (_) {
-                if (_costErrorText != null) {
-                  setState(() => _costErrorText = null);
-                }
+                if (_costErrorText != null) setState(() => _costErrorText = null);
               },
-            ),
-            if (_costErrorText != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                _costErrorText!,
-                style: const TextStyle(color: Colors.red, fontSize: 12),
+              decoration: _inputDecoration(
+                prefixText: 'Rp ',
+                hint: '250.000',
+                errorText: _costErrorText,
               ),
-            ],
+            ),
             const SizedBox(height: 18),
 
-            // Field 5: Catatan
-            _buildLabel('Catatan'),
+            // Field 5: Catatan Servis
+            _buildLabel('Catatan Servis (Opsional)'),
             const SizedBox(height: 8),
-            TextField(
+            TextFormField(
               controller: _noteController,
               maxLines: 3,
-              decoration: _inputDecoration(hint: 'Tambahkan detail servis...', filled: true),
+              decoration: _inputDecoration(
+                hint: 'Tuliskan catatan teknisi atau pekerjaan yang dilakukan...',
+              ),
             ),
             const SizedBox(height: 18),
 
-            // Field 6: Lampiran Foto Nota / Bukti Servis
+            // Field 6: Lampiran Foto Nota / Bukti Servis (FR-07)
             _buildLabel('Lampiran Foto Nota / Bukti Servis'),
             const SizedBox(height: 8),
             InkWell(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Fitur kamera/galeri disiapkan untuk Progress 2 (Mockup UI)'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
+              onTap: _showNotaPickerDialog,
+              borderRadius: BorderRadius.circular(12),
               child: Container(
-                height: 90,
+                height: 100,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF9F9FB),
-                  border: Border.all(color: Colors.grey.shade300, width: 1.5),
+                  color: _notaPhoto != null ? AppColors.successLight : const Color(0xFFF9F9FB),
+                  border: Border.all(
+                    color: _notaPhoto != null ? AppColors.success : Colors.grey.shade300,
+                    width: 1.5,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(Icons.camera_alt_outlined, size: 26, color: Color(0xFF6C4DFF)),
-                    SizedBox(height: 6),
-                    Text(
-                      'Ambil foto atau unggah dari galeri',
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
-                  ],
-                ),
+                child: _notaPhoto != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ImageHelper.buildImage(
+                              data: _notaPhoto,
+                              fallback: Container(
+                                color: AppColors.successLight,
+                                child: const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.receipt, color: AppColors.success, size: 36),
+                                    SizedBox(height: 6),
+                                    Text('Nota Terlampir', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 6,
+                              right: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.edit, color: Colors.white, size: 12),
+                                    SizedBox(width: 4),
+                                    Text('Ubah/Hapus', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Icon(Icons.camera_alt_outlined, size: 26, color: AppColors.primary),
+                          SizedBox(height: 6),
+                          Text(
+                            'Ambil foto nota atau unggah dari galeri',
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ],
+                      ),
               ),
             ),
             const SizedBox(height: 32),
@@ -442,13 +613,13 @@ class _AddServicePageState extends State<AddServicePage> {
               child: ElevatedButton(
                 onPressed: _validateAndSave,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6C4DFF),
+                  backgroundColor: AppColors.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
-                child: const Text(
-                  'Simpan Riwayat',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                child: Text(
+                  isEdit ? 'Perbarui Riwayat' : 'Simpan Riwayat',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ),
             ),
@@ -468,30 +639,41 @@ class _AddServicePageState extends State<AddServicePage> {
 
   InputDecoration _inputDecoration({
     String? hint,
-    bool filled = false,
     Widget? suffixIcon,
-    bool isError = false,
-    Color borderColor = Colors.transparent,
+    String? suffixText,
+    String? prefixText,
+    String? errorText,
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
-      filled: filled,
+      hintStyle: const TextStyle(color: Colors.black38, fontSize: 14),
+      filled: true,
       fillColor: const Color(0xFFF9F9FB),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       suffixIcon: suffixIcon,
+      suffixText: suffixText,
+      prefixText: prefixText,
+      prefixStyle: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 14),
+      errorText: errorText,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: isError ? Colors.red : Colors.grey.shade200,
-        ),
+        borderSide: BorderSide(color: Colors.grey.shade300),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: isError ? Colors.red : const Color(0xFF6C4DFF),
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
       ),
     );
   }

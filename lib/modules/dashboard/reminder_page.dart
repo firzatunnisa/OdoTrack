@@ -5,8 +5,10 @@ import 'widgets/add_reminder_sheet.dart';
 import 'nearby_locations_page.dart';
 import '../vehicle/vehicle_list_page.dart';
 import '../profile/profile_page.dart';
-import '../../theme/app_colors.dart';
-import '../../widgets/app_bottom_nav_bar.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
+import 'package:odotrack/widgets/app_bottom_nav_bar.dart';
+import 'package:odotrack/utils/formatters.dart';
 
 class ReminderPage extends StatefulWidget {
   final bool isEmbedded;
@@ -18,63 +20,6 @@ class ReminderPage extends StatefulWidget {
 
 class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  // Sample initial reminders
-  final List<ReminderModel> _reminders = [
-    ReminderModel(
-      id: '1',
-      title: 'Ganti Oli Mesin',
-      category: 'service',
-      vehicleName: 'Honda Vario 160 (B 4567 XYZ)',
-      targetKm: 14500,
-      currentKm: 14250,
-      status: 'warning',
-      description: 'Gunakan oli AHM Oil SPX 2 10W-30 (0.8L) untuk performa matic optimal.',
-      isEnabled: true,
-    ),
-    ReminderModel(
-      id: '2',
-      title: 'Pajak STNK Tahunan',
-      category: 'tax',
-      vehicleName: 'Honda Vario 160 (B 4567 XYZ)',
-      dueDate: DateTime.now().add(const Duration(days: 12)),
-      status: 'critical',
-      description: 'Jatuh tempo pembayaran PKB & SWDKLLJ di Samsat terdekat atau aplikasi Signal.',
-      isEnabled: true,
-    ),
-    ReminderModel(
-      id: '3',
-      title: 'Ganti Oli Gardan / Transmisi',
-      category: 'service',
-      vehicleName: 'Honda Vario 160 (B 4567 XYZ)',
-      targetKm: 16000,
-      currentKm: 14250,
-      status: 'safe',
-      description: 'Ganti oli transmisi setiap 2x ganti oli mesin (120ml).',
-      isEnabled: true,
-    ),
-    ReminderModel(
-      id: '4',
-      title: 'Pemeriksaan Busi & Filter Udara',
-      category: 'service',
-      vehicleName: 'Honda Vario 160 (B 4567 XYZ)',
-      targetKm: 16000,
-      currentKm: 14250,
-      status: 'safe',
-      description: 'Bersihkan saringan udara dan cek kerenggangan elektroda busi.',
-      isEnabled: true,
-    ),
-    ReminderModel(
-      id: '5',
-      title: 'Pajak STNK 5 Tahunan & Ganti Plat',
-      category: 'tax',
-      vehicleName: 'Honda Vario 160 (B 4567 XYZ)',
-      dueDate: DateTime.now().add(const Duration(days: 410)),
-      status: 'safe',
-      description: 'Cek fisik kendaraan di Samsat Induk untuk perpanjangan masa berlaku STNK 5 tahun.',
-      isEnabled: true,
-    ),
-  ];
 
   @override
   void initState() {
@@ -89,22 +34,18 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
   }
 
   void _addNewReminder(ReminderModel reminder) {
-    setState(() {
-      _reminders.insert(0, reminder);
-    });
+    AppDataStore.instance.addReminder(reminder);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Pengingat "${reminder.title}" berhasil ditambahkan!'),
-        backgroundColor: const Color(0xFF10B981),
+        backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  void _toggleReminder(int index, bool val) {
-    setState(() {
-      _reminders[index] = _reminders[index].copyWith(isEnabled: val);
-    });
+  void _toggleReminder(String id, bool val) {
+    AppDataStore.instance.toggleReminder(id, val);
   }
 
   void _markDone(ReminderModel item) {
@@ -126,22 +67,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
             ),
             onPressed: () {
               Navigator.pop(ctx);
-              setState(() {
-                final idx = _reminders.indexWhere((r) => r.id == item.id);
-                if (idx != -1) {
-                  if (item.category == 'tax') {
-                    _reminders[idx] = item.copyWith(
-                      dueDate: (item.dueDate ?? DateTime.now()).add(const Duration(days: 365)),
-                      status: 'safe',
-                    );
-                  } else {
-                    _reminders[idx] = item.copyWith(
-                      targetKm: (item.targetKm ?? 14250) + 4000,
-                      status: 'safe',
-                    );
-                  }
-                }
-              });
+              AppDataStore.instance.markReminderDone(item.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('${item.title} selesai! Jadwal diperbarui ke periode berikutnya.'),
@@ -171,18 +97,16 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
             ),
             onPressed: () {
               Navigator.pop(ctx);
-              setState(() {
-                _reminders.removeWhere((r) => r.id == item.id);
-              });
+              AppDataStore.instance.deleteReminder(item.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Pengingat "${item.title}" berhasil dihapus'),
-                  backgroundColor: Colors.red.shade600,
+                  backgroundColor: AppColors.error,
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -194,11 +118,15 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     );
   }
 
+  /// FR-15: Edit sheet with strict past-date validation
   void _showEditSheet(ReminderModel item) {
     final titleCtrl = TextEditingController(text: item.title);
     final descCtrl = TextEditingController(text: item.description);
     final kmCtrl = TextEditingController(text: item.targetKm != null ? item.targetKm.toString() : '');
     DateTime? selectedDate = item.dueDate;
+    String? editDateError;
+
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
 
     showModalBottomSheet(
       context: context,
@@ -248,21 +176,42 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                     if (item.category == 'tax') ...[
                       InkWell(
                         onTap: () async {
+                          // FR-15: firstDate is today to prevent picking past dates
                           final picked = await showDatePicker(
                             context: context,
-                            initialDate: selectedDate ?? DateTime.now().add(const Duration(days: 30)),
-                            firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                            lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                            initialDate: (selectedDate != null && selectedDate!.isAfter(today))
+                                ? selectedDate!
+                                : today.add(const Duration(days: 30)),
+                            firstDate: today,
+                            lastDate: today.add(const Duration(days: 365 * 5)),
+                            builder: (context, child) {
+                              return Theme(
+                                data: Theme.of(context).copyWith(
+                                  colorScheme: const ColorScheme.light(
+                                    primary: AppColors.primary,
+                                    onPrimary: Colors.white,
+                                    onSurface: Colors.black,
+                                  ),
+                                ),
+                                child: child!,
+                              );
+                            },
                           );
                           if (picked != null) {
-                            setModalState(() => selectedDate = picked);
+                            setModalState(() {
+                              selectedDate = picked;
+                              editDateError = null;
+                            });
                           }
                         },
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
                           decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade400),
+                            border: Border.all(
+                              color: editDateError != null ? AppColors.error : Colors.grey.shade400,
+                              width: editDateError != null ? 1.5 : 1.0,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
@@ -271,7 +220,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                               Text(
                                 selectedDate == null
                                     ? 'Pilih Tanggal Jatuh Tempo'
-                                    : 'Jatuh Tempo: ${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}',
+                                    : 'Jatuh Tempo: ${Formatters.date(selectedDate!)}',
                                 style: const TextStyle(fontSize: 14),
                               ),
                               const Icon(Icons.calendar_month, color: AppColors.primary),
@@ -279,6 +228,13 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                           ),
                         ),
                       ),
+                      if (editDateError != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          editDateError!,
+                          style: const TextStyle(color: AppColors.error, fontSize: 12),
+                        ),
+                      ],
                     ] else ...[
                       TextField(
                         controller: kmCtrl,
@@ -311,19 +267,31 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                         ),
                         onPressed: () {
                           if (titleCtrl.text.trim().isEmpty) return;
+
+                          // FR-15: Validasi tanggal jatuh tempo sudah lewat
+                          if (item.category == 'tax') {
+                            if (selectedDate == null) {
+                              setModalState(() => editDateError = 'Tanggal jatuh tempo wajib dipilih');
+                              return;
+                            }
+                            if (selectedDate!.isBefore(today)) {
+                              setModalState(() => editDateError = 'Pesan Error: Tanggal jatuh tempo sudah lewat! Pilih tanggal mendatang.');
+                              return;
+                            }
+                          }
+
                           final newKm = int.tryParse(kmCtrl.text);
                           Navigator.pop(ctx);
-                          setState(() {
-                            final idx = _reminders.indexWhere((r) => r.id == item.id);
-                            if (idx != -1) {
-                              _reminders[idx] = item.copyWith(
-                                title: titleCtrl.text.trim(),
-                                description: descCtrl.text.trim(),
-                                targetKm: item.category != 'tax' ? newKm ?? item.targetKm : null,
-                                dueDate: item.category == 'tax' ? selectedDate ?? item.dueDate : null,
-                              );
-                            }
-                          });
+
+                          final updated = item.copyWith(
+                            title: titleCtrl.text.trim(),
+                            description: descCtrl.text.trim(),
+                            targetKm: item.category != 'tax' ? newKm ?? item.targetKm : null,
+                            dueDate: item.category == 'tax' ? selectedDate ?? item.dueDate : null,
+                          );
+
+                          AppDataStore.instance.updateReminder(updated);
+
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Pengingat "${titleCtrl.text}" berhasil diperbarui!'),
@@ -354,138 +322,144 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     );
   }
 
-  List<ReminderModel> _getFilteredReminders(int tabIndex) {
+  List<ReminderModel> _getFilteredReminders(List<ReminderModel> all, int tabIndex) {
     if (tabIndex == 1) {
-      return _reminders.where((r) => r.category == 'service').toList();
+      return all.where((r) => r.category == 'service').toList();
     } else if (tabIndex == 2) {
-      return _reminders.where((r) => r.category == 'tax').toList();
+      return all.where((r) => r.category == 'tax').toList();
     }
-    return _reminders;
+    return all;
   }
 
   @override
   Widget build(BuildContext context) {
-    final criticalCount = _reminders.where((r) => r.status == 'critical' && r.isEnabled).length;
-    final warningCount = _reminders.where((r) => r.status == 'warning' && r.isEnabled).length;
+    return ListenableBuilder(
+      listenable: AppDataStore.instance,
+      builder: (context, _) {
+        final reminders = AppDataStore.instance.reminders;
+        final criticalCount = reminders.where((r) => r.status == 'critical' && r.isEnabled).length;
+        final warningCount = reminders.where((r) => r.status == 'warning' && r.isEnabled).length;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: const Text(
-          'Jadwal & Pengingat',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        automaticallyImplyLeading: !widget.isEmbedded,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.near_me_outlined),
-            tooltip: 'Cari Bengkel & Samsat',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const NearbyLocationsPage()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'Tambah Pengingat',
-            onPressed: _showAddSheet,
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.white,
-          indicatorWeight: 3,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-          tabs: const [
-            Tab(text: 'Semua'),
-            Tab(text: 'Servis Berkala'),
-            Tab(text: 'Pajak & STNK'),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          // Banner Status
-          if (criticalCount > 0 || warningCount > 0)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: criticalCount > 0 ? const Color(0xFFFEF2F2) : const Color(0xFFFFFBEB),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: criticalCount > 0 ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      criticalCount > 0
-                          ? 'Perhatian: Ada $criticalCount pengingat mendesak yang butuh tindakan!'
-                          : 'Ada $warningCount pengingat servis yang mendekati jadwal.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: criticalCount > 0 ? const Color(0xFFB91C1C) : const Color(0xFFB45309),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            title: const Text(
+              'Jadwal & Pengingat',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
             ),
-
-          // Tab Content
-          Expanded(
-            child: TabBarView(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            automaticallyImplyLeading: !widget.isEmbedded,
+            elevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.near_me_outlined),
+                tooltip: 'Cari Bengkel & Samsat',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const NearbyLocationsPage()),
+                  );
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline),
+                tooltip: 'Tambah Pengingat',
+                onPressed: _showAddSheet,
+              ),
+            ],
+            bottom: TabBar(
               controller: _tabController,
-              children: [
-                _buildReminderList(_getFilteredReminders(0)),
-                _buildReminderList(_getFilteredReminders(1)),
-                _buildReminderList(_getFilteredReminders(2)),
+              indicatorColor: Colors.white,
+              indicatorWeight: 3,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+              tabs: const [
+                Tab(text: 'Semua'),
+                Tab(text: 'Servis Berkala'),
+                Tab(text: 'Pajak & STNK'),
               ],
             ),
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddSheet,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.notification_add_outlined),
-        label: const Text('Buat Pengingat'),
-      ),
-      bottomNavigationBar: widget.isEmbedded
-          ? null
-          : AppBottomNavBar(
-              currentIndex: 2,
-              onTap: (index) {
-                if (index == 0) {
-                  Navigator.pop(context);
-                } else if (index == 1) {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const VehicleListPage(),
-                    ),
-                  );
-                } else if (index == 3) {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ProfilePage(),
-                    ),
-                  );
-                }
-              },
-            ),
+          body: Column(
+            children: [
+              // Banner Status (FR-10: Multi-tier summary)
+              if (criticalCount > 0 || warningCount > 0)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  color: criticalCount > 0 ? AppColors.errorLight : AppColors.warningLight,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: criticalCount > 0 ? AppColors.error : AppColors.warning,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          criticalCount > 0
+                              ? 'Perhatian: Ada $criticalCount pengingat mendesak (H-1 / kilometer kritis) yang butuh tindakan!'
+                              : 'Ada $warningCount pengingat (H-7 / mendekati jadwal) yang perlu dipersiapkan.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: criticalCount > 0 ? AppColors.error : AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Tab Content
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildReminderList(_getFilteredReminders(reminders, 0)),
+                    _buildReminderList(_getFilteredReminders(reminders, 1)),
+                    _buildReminderList(_getFilteredReminders(reminders, 2)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: _showAddSheet,
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.notification_add_outlined),
+            label: const Text('Buat Pengingat'),
+          ),
+          bottomNavigationBar: widget.isEmbedded
+              ? null
+              : AppBottomNavBar(
+                  currentIndex: 2,
+                  onTap: (index) {
+                    if (index == 0) {
+                      Navigator.pop(context);
+                    } else if (index == 1) {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const VehicleListPage(),
+                        ),
+                      );
+                    } else if (index == 3) {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ProfilePage(),
+                        ),
+                      );
+                    }
+                  },
+                ),
+        );
+      },
     );
   }
 
@@ -511,10 +485,9 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
       itemCount: list.length,
       itemBuilder: (context, index) {
         final item = list[index];
-        final originalIdx = _reminders.indexWhere((r) => r.id == item.id);
         return ReminderItemCard(
           reminder: item,
-          onToggle: (val) => _toggleReminder(originalIdx, val),
+          onToggle: (val) => _toggleReminder(item.id, val),
           onMarkDone: () => _markDone(item),
           onEdit: () => _showEditSheet(item),
           onDelete: () => _deleteReminder(item),

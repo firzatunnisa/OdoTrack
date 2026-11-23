@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:odotrack/modules/vehicle/add_vehicle_page.dart';
 import 'package:odotrack/theme/app_colors.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/utils/formatters.dart';
+import 'package:odotrack/utils/image_helper.dart';
 
 class VehicleDetailPage extends StatefulWidget {
   final Map<String, dynamic> vehicle;
@@ -27,9 +30,9 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
 
   void _showUpdateOdometerDialog() {
     final TextEditingController odometerController =
-        TextEditingController(text: currentVehicle['odometer']);
+        TextEditingController(text: currentVehicle['odometer']?.toString() ?? '0');
     final formKey = GlobalKey<FormState>();
-    final currentOdoValue = int.tryParse(currentVehicle['odometer'] ?? '0') ?? 0;
+    final currentOdoValue = int.tryParse(currentVehicle['odometer']?.toString() ?? '0') ?? 0;
 
     showDialog(
       context: context,
@@ -58,11 +61,11 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -70,11 +73,11 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.red),
+                      borderSide: const BorderSide(color: AppColors.error),
                     ),
                     focusedErrorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.red),
+                      borderSide: const BorderSide(color: AppColors.error),
                     ),
                   ),
                   validator: (value) {
@@ -107,14 +110,17 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
             ElevatedButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
+                  final newOdo = int.parse(odometerController.text.trim());
                   setState(() {
-                    currentVehicle['odometer'] = odometerController.text.trim();
+                    currentVehicle['odometer'] = newOdo.toString();
                   });
+                  AppDataStore.instance.updateOdometer(currentVehicle['id']?.toString() ?? '1', newOdo);
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Odometer berhasil diupdate!'),
-                      backgroundColor: Colors.green,
+                      content: Text('Odometer berhasil diupdate dan tersinkronisasi!'),
+                      backgroundColor: AppColors.success,
+                      behavior: SnackBarBehavior.floating,
                     ),
                   );
                 }
@@ -141,7 +147,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.warning_rounded, color: Colors.red, size: 48),
+              const Icon(Icons.warning_rounded, color: AppColors.error, size: 48),
               const SizedBox(height: 16),
               const Text(
                 'Hapus Kendaraan?',
@@ -149,9 +155,9 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Apakah Anda yakin ingin menghapus ${currentVehicle['name']}? Semua riwayat servis juga akan ikut terhapus permanen.',
+                'Apakah Anda yakin ingin menghapus ${currentVehicle['name']}? Semua riwayat servis dan pengingat juga akan ikut terhapus.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: Colors.black87),
+                style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
               ),
             ],
           ),
@@ -164,11 +170,13 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
             ),
             ElevatedButton(
               onPressed: () {
-                Navigator.pop(context); // close dialog
-                Navigator.pop(context, {'action': 'delete'}); // pop page with delete action
+                final id = currentVehicle['id']?.toString() ?? '';
+                AppDataStore.instance.deleteVehicle(id);
+                Navigator.pop(context);
+                Navigator.pop(context, {'action': 'delete', 'id': id});
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
+                backgroundColor: AppColors.error,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               child: const Text('Ya, Hapus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -182,6 +190,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
   @override
   Widget build(BuildContext context) {
     bool isActive = currentVehicle['isActive'] ?? true;
+    final hasPhoto = currentVehicle['imagePath'] != null && currentVehicle['imagePath'].toString().isNotEmpty;
 
     return PopScope(
       canPop: false,
@@ -207,10 +216,90 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
           ),
           centerTitle: false,
         ),
-        body: Padding(
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
           child: Column(
             children: [
+              // Photo card (FR-02)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: hasPhoto
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: SizedBox(
+                          height: 180,
+                          width: double.infinity,
+                          child: ImageHelper.buildImage(
+                            data: currentVehicle['imagePath']?.toString(),
+                            fallback: Container(
+                              color: AppColors.successLight,
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.photo_camera_front, color: AppColors.success, size: 48),
+                                  SizedBox(height: 8),
+                                  Text('Foto Fisik Terpasang', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: AppColors.primary.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.two_wheeler,
+                                color: AppColors.primary,
+                                size: 34,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Belum Ada Foto Fisik',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Ambil foto motor untuk kemudahan identifikasi',
+                                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+
+              // Detail Card
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -231,7 +320,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Detail Kendaraan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        const Text('Informasi Motor', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         GestureDetector(
                           onTap: () {
                             setState(() {
@@ -243,10 +332,10 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                             duration: const Duration(milliseconds: 250),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: isActive ? Colors.green.shade50 : Colors.red.shade50,
+                              color: isActive ? AppColors.successLight : AppColors.errorLight,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: isActive ? Colors.green.shade200 : Colors.red.shade200,
+                                color: isActive ? AppColors.success : AppColors.error,
                               ),
                             ),
                             child: Row(
@@ -255,19 +344,19 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                                 Icon(
                                   isActive ? Icons.check_circle : Icons.cancel,
                                   size: 13,
-                                  color: isActive ? Colors.green : Colors.red,
+                                  color: isActive ? AppColors.success : AppColors.error,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   isActive ? 'Aktif' : 'Tidak Aktif',
                                   style: TextStyle(
-                                    color: isActive ? Colors.green : Colors.red,
+                                    color: isActive ? AppColors.success : AppColors.error,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                Icon(Icons.swap_horiz, size: 13, color: isActive ? Colors.green : Colors.red),
+                                Icon(Icons.swap_horiz, size: 13, color: isActive ? AppColors.success : AppColors.error),
                               ],
                             ),
                           ),
@@ -285,11 +374,21 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                         const Text('Odometer', style: TextStyle(color: Colors.grey, fontSize: 14)),
                         Row(
                           children: [
-                            Text('${currentVehicle['odometer'] ?? '0'} km', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                            Text(
+                              '${Formatters.number(int.tryParse(currentVehicle['odometer']?.toString() ?? '0') ?? 0)} km',
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                            ),
                             const SizedBox(width: 8),
                             InkWell(
                               onTap: _showUpdateOdometerDialog,
-                              child: const Icon(Icons.edit, size: 16, color: AppColors.primary),
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.edit, size: 14, color: AppColors.primary),
+                              ),
                             ),
                           ],
                         ),
@@ -303,9 +402,9 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () async {
-                              // Build list of plates excluding current vehicle's plate
                               final otherPlates = widget.existingPlates
-                                  .where((p) => p.toUpperCase().replaceAll(' ', '') !=
+                                  .where((p) =>
+                                      p.toUpperCase().replaceAll(' ', '') !=
                                       (currentVehicle['plate'] ?? '').toString().toUpperCase().replaceAll(' ', ''))
                                   .toList();
 
@@ -338,8 +437,8 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                           child: ElevatedButton(
                             onPressed: _showDeleteConfirmation,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.red.shade50,
-                              foregroundColor: Colors.red,
+                              backgroundColor: AppColors.errorLight,
+                              foregroundColor: AppColors.error,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
