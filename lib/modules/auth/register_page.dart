@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
-import 'widgets/google_sign_in_sheet.dart';
+import 'widgets/google_sign_in_unavailable.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -374,7 +374,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             width: double.infinity,
                             height: 48,
                             child: OutlinedButton(
-                              onPressed: () => GoogleSignInSheet.show(context),
+                              onPressed: () => showGoogleSignInUnavailable(context),
                               style: OutlinedButton.styleFrom(
                                 side: BorderSide(color: Colors.grey.shade300),
                                 shape: RoundedRectangleBorder(

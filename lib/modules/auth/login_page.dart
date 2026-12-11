@@ -4,7 +4,7 @@ import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'register_page.dart';
 import 'forgot_password_page.dart';
-import 'widgets/google_sign_in_sheet.dart';
+import 'widgets/google_sign_in_unavailable.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -298,7 +298,7 @@ class _LoginPageState extends State<LoginPage> {
                             width: double.infinity,
                             height: 48,
                             child: OutlinedButton(
-                              onPressed: () => GoogleSignInSheet.show(context),
+                              onPressed: () => showGoogleSignInUnavailable(context),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: Color(0xFFE2E8F0)),
                                 shape: RoundedRectangleBorder(
