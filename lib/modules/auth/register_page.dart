@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
-import 'widgets/google_sign_in_sheet.dart';
+import 'widgets/google_sign_in_unavailable.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -25,33 +25,45 @@ class _RegisterPageState extends State<RegisterPage> {
   // Standard RFC-compliant email regex
   final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
 
-  void _handleRegister() {
-    if (_formKey.currentState!.validate()) {
-      final regName = _nameController.text.trim();
-      final regEmail = _emailController.text.trim();
-      final regPhone = _phoneController.text.trim();
+  bool _isLoading = false;
 
-      // Synchronize with centralized AppDataStore
-      AppDataStore.instance.registerUser(
-        name: regName,
-        email: regEmail,
-        phone: regPhone,
-        password: _passwordController.text,
-      );
+  Future<void> _handleRegister() async {
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const MainScreen()),
-        (route) => false,
-      );
+    final regName = _nameController.text.trim();
+    final error = await AppDataStore.instance.register(
+      name: regName,
+      email: _emailController.text.trim(),
+      phone: _phoneController.text.trim(),
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Akun "$regName" berhasil dibuat! Selamat datang di OdoTrack.'),
-          backgroundColor: AppColors.success,
+          content: Text(error),
+          backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
     }
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const MainScreen()),
+      (route) => false,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Akun "$regName" berhasil dibuat! Selamat datang di OdoTrack.'),
+        backgroundColor: AppColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -309,22 +321,32 @@ class _RegisterPageState extends State<RegisterPage> {
                             width: double.infinity,
                             height: 50,
                             child: ElevatedButton(
-                              onPressed: _handleRegister,
+                              onPressed: _isLoading ? null : _handleRegister,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
+                                disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.7),
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
-                              child: const Text(
-                                'Daftar Sekarang',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Daftar Sekarang',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                             ),
                           ),
 
@@ -352,7 +374,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             width: double.infinity,
                             height: 48,
                             child: OutlinedButton(
-                              onPressed: () => GoogleSignInSheet.show(context),
+                              onPressed: () => showGoogleSignInUnavailable(context),
                               style: OutlinedButton.styleFrom(
                                 side: BorderSide(color: Colors.grey.shade300),
                                 shape: RoundedRectangleBorder(

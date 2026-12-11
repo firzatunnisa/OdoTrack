@@ -72,37 +72,4 @@ CREATE TABLE IF NOT EXISTS user_settings (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- ============================================================
--- SEED DATA AWAL (DEFAULT DEMO DATA)
--- ============================================================
-
--- Akun Default: Nadila
-INSERT INTO users (id, name, email, phone, role)
-VALUES ('u_default', 'Nadila', 'nadila@gmail.com', '081234567890', 'Pemilik Kendaraan Pribadi')
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO user_settings (user_id)
-VALUES ('u_default')
-ON CONFLICT (user_id) DO NOTHING;
-
--- Kendaraan Default: Honda Scoopy
-INSERT INTO vehicles (id, user_id, name, type, year, plate, odometer, is_active, status_message, last_service_date)
-VALUES ('1', 'u_default', 'Honda Scoopy', 'Scoopy', 2021, 'BA 4321 KZ', 12450, TRUE, 'Aktif', '2026-08-12')
-ON CONFLICT (id) DO NOTHING;
-
--- Riwayat Servis Default
-INSERT INTO services (id, vehicle_id, jenis_servis, tanggal, kilometer, biaya, catatan)
-VALUES 
-('1', '1', 'Servis Ringan & Ganti Oli Mesin', '2026-08-12', 12450, 150000, 'Ganti oli MPX 2 dan pembersihan CVT berkala.'),
-('2', '1', 'Ganti Oli & Filter Oli', '2026-05-15', 9500, 85000, 'Ganti oli mesin synthetic dan filter oli baru.'),
-('3', '1', 'Ganti Kampas Rem', '2026-02-10', 6500, 120000, 'Ganti kampas rem depan original.')
-ON CONFLICT (id) DO NOTHING;
-
--- Pengingat Default
-INSERT INTO reminders (id, vehicle_id, title, category, target_km, current_km, due_date, status, description, is_enabled)
-VALUES 
-('1', '1', 'Ganti Oli Mesin', 'service', 14450, 12450, NULL, 'warning', 'Gunakan oli AHM Oil SPX 2 10W-30 (0.8L) untuk performa optimal.', TRUE),
-('2', '1', 'Pajak STNK Tahunan', 'tax', NULL, NULL, CURRENT_DATE + INTERVAL '6 days', 'critical', 'Jatuh tempo pembayaran PKB & SWDKLLJ di Samsat terdekat atau aplikasi Signal.', TRUE),
-('3', '1', 'Pemeriksaan CVT & Filter Udara', 'service', 15000, 12450, NULL, 'safe', 'Bersihkan saringan udara dan periksa roller CVT.', TRUE),
-('4', '1', 'Pajak STNK 5 Tahunan & Ganti Plat', 'tax', NULL, NULL, CURRENT_DATE + INTERVAL '350 days', 'safe', 'Cek fisik kendaraan di Samsat Induk untuk perpanjangan masa berlaku STNK 5 tahun.', TRUE)
-ON CONFLICT (id) DO NOTHING;
+-- Tidak ada akun atau data contoh: pengguna mendaftar sendiri lewat aplikasi.

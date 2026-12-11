@@ -7,14 +7,18 @@ async function register({ userId, name, email, phone, password }) {
   const normalizedEmail = email.trim().toLowerCase();
   const hashedPassword = password && password.trim() ? await bcrypt.hash(password.trim(), 10) : '';
 
+  // Email yang sudah terdaftar tidak boleh didaftarkan ulang, agar password
+  // pemilik akun tidak bisa ditimpa oleh orang lain lewat endpoint register.
+  const existing = await db.query('SELECT 1 FROM users WHERE email = $1 LIMIT 1;', [normalizedEmail]);
+  if (existing.rows.length > 0) {
+    const err = new Error('Email sudah terdaftar. Silakan masuk menggunakan akun tersebut.');
+    err.statusCode = 409;
+    throw err;
+  }
+
   const query = `
     INSERT INTO users (id, name, email, phone, role, password)
     VALUES ($1, $2, $3, $4, $5, $6)
-    ON CONFLICT (email) DO UPDATE SET
-      name = EXCLUDED.name,
-      phone = EXCLUDED.phone,
-      password = COALESCE(NULLIF(EXCLUDED.password, ''), users.password),
-      updated_at = CURRENT_TIMESTAMP
     RETURNING id, name, email, phone, role, created_at;
   `;
   const values = [id, name.trim(), normalizedEmail, phone?.trim() || '', 'Pemilik Kendaraan Pribadi', hashedPassword];

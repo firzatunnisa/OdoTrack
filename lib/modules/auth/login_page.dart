@@ -4,7 +4,7 @@ import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'register_page.dart';
 import 'forgot_password_page.dart';
-import 'widgets/google_sign_in_sheet.dart';
+import 'widgets/google_sign_in_unavailable.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -19,74 +19,54 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
-  void _handleLogin() {
-    if (_formKey.currentState!.validate()) {
-      final identifier = _identifierController.text.trim();
-      final enteredPassword = _passwordController.text;
+  Future<void> _handleLogin() async {
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
 
-      // 1. Verifikasi Email: Harus email terdaftar (nadila@gmail.com atau akun yang dibuat)
-      if (!AppDataStore.instance.verifyEmail(identifier)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.error_outline, color: Colors.white, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Email "$identifier" tidak terdaftar! Gunakan email nadila@gmail.com atau daftar akun baru.',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFFEF4444),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
+    final error = await AppDataStore.instance.login(
+      _identifierController.text.trim(),
+      _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _isLoading = false);
 
-      // 2. Real Password Verification
-      if (!AppDataStore.instance.verifyPassword(enteredPassword, email: identifier)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.lock_outline, color: Colors.white, size: 20),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Password salah! Silakan periksa kembali password Anda.',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: Color(0xFFEF4444),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-
-      AppDataStore.instance.loginUser(identifier, password: enteredPassword);
-      final currentName = AppDataStore.instance.userName;
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const MainScreen()),
-        (route) => false,
-      );
+    if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Berhasil masuk! Selamat datang kembali, $currentName 👋'),
-          backgroundColor: const Color(0xFF10B981),
+          content: Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  error,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFFEF4444),
           behavior: SnackBarBehavior.floating,
         ),
       );
+      return;
     }
+
+    final currentName = AppDataStore.instance.userName;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const MainScreen()),
+      (route) => false,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Berhasil masuk! Selamat datang kembali, $currentName 👋'),
+        backgroundColor: const Color(0xFF10B981),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -270,19 +250,29 @@ class _LoginPageState extends State<LoginPage> {
                             width: double.infinity,
                             height: 48,
                             child: ElevatedButton(
-                              onPressed: _handleLogin,
+                              onPressed: _isLoading ? null : _handleLogin,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF5B50E5),
+                                disabledBackgroundColor: const Color(0xFF5B50E5).withValues(alpha: 0.7),
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              child: const Text(
-                                'Masuk',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                              ),
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Masuk',
+                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                    ),
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -308,7 +298,7 @@ class _LoginPageState extends State<LoginPage> {
                             width: double.infinity,
                             height: 48,
                             child: OutlinedButton(
-                              onPressed: () => GoogleSignInSheet.show(context),
+                              onPressed: () => showGoogleSignInUnavailable(context),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: Color(0xFFE2E8F0)),
                                 shape: RoundedRectangleBorder(

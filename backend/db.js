@@ -116,22 +116,7 @@ async function initTables() {
       ON CONFLICT (id) DO NOTHING;
     `);
 
-    // Pastikan user demo 'u_default' ada
-    await client.query(`
-      INSERT INTO users (id, name, email, phone, role)
-      VALUES ('u_default', 'Nadila', 'nadila@gmail.com', '081234567890', 'Pemilik Kendaraan Pribadi')
-      ON CONFLICT (id) DO UPDATE SET name = 'Nadila', email = 'nadila@gmail.com';
-
-      INSERT INTO user_settings (user_id)
-      VALUES ('u_default')
-      ON CONFLICT (user_id) DO NOTHING;
-
-      INSERT INTO vehicles (id, user_id, name, type, year, plate, odometer, is_active, status_message, last_service_date)
-      VALUES ('1', 'u_default', 'Honda Scoopy', 'Scoopy', 2021, 'BA 4321 KZ', 12450, TRUE, 'Aktif', '2026-08-12')
-      ON CONFLICT (id) DO NOTHING;
-    `);
-
-    console.log('[PostgreSQL] ✅ Tabel dan seed data siap digunakan!');
+    console.log('[PostgreSQL] ✅ Tabel dan data lokasi siap digunakan!');
   } catch (err) {
     console.error('[PostgreSQL] ⚠️ Gagal menginisialisasi tabel:', err.message);
   } finally {

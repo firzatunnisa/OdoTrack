@@ -15,7 +15,6 @@ import 'api_service.dart';
 class AppDataStore extends ChangeNotifier {
   static final AppDataStore instance = AppDataStore._internal();
   AppDataStore._internal() {
-    _initDefaultData();
     _loadFromPreferences();
     _syncWithBackend();
   }
@@ -23,7 +22,6 @@ class AppDataStore extends ChangeNotifier {
   bool _isInitialized = false;
   Future<void> ensureInitialized() async {
     if (_isInitialized) return;
-    _initDefaultData();
     await _loadFromPreferences();
     _isInitialized = true;
     _syncWithBackend();
@@ -36,12 +34,13 @@ class AppDataStore extends ChangeNotifier {
   bool isBackendConnected = false;
 
   // User Profile
-  String userId = 'u_default';
-  String userName = 'Nadila';
-  String userEmail = 'nadila@gmail.com';
-  String userPhone = '081234567890';
+  // Kosong sampai pengguna mendaftar atau masuk dengan akunnya sendiri.
+  String userId = '';
+  String userName = '';
+  String userEmail = '';
+  String userPhone = '';
   String userRole = 'Pemilik Kendaraan Pribadi';
-  String userPassword = '123456';
+  String userPassword = '';
 
   // Notification Preferences
   bool notifService = true;
@@ -52,7 +51,7 @@ class AppDataStore extends ChangeNotifier {
   bool soundEnabled = true;
 
   // Active Vehicle ID
-  String _activeVehicleId = '1';
+  String _activeVehicleId = '';
   String get activeVehicleId => _activeVehicleId;
 
   // Data Collections
@@ -71,134 +70,6 @@ class AppDataStore extends ChangeNotifier {
     final idx = _vehicles.indexWhere((v) => v.id == _activeVehicleId);
     if (idx != -1) return _vehicles[idx];
     return _vehicles.isNotEmpty ? _vehicles.first : null;
-  }
-
-  void _initDefaultData() {
-    _vehicles.clear();
-    _services.clear();
-    _reminders.clear();
-
-    // Default Vehicles
-    _vehicles.addAll([
-      Vehicle(
-        id: '1',
-        name: 'Honda Scoopy',
-        type: 'Scoopy',
-        year: 2021,
-        plate: 'BA 4321 KZ',
-        odometer: 12450,
-        isActive: true,
-        lastServiceDate: DateTime(2026, 8, 12),
-        lastUpdatedDate: DateTime.now(),
-      ),
-      Vehicle(
-        id: '2',
-        name: 'Yamaha NMAX',
-        type: 'Maxi',
-        year: 2022,
-        plate: 'BA 5678 XY',
-        odometer: 18200,
-        isActive: true,
-        lastServiceDate: DateTime(2026, 7, 20),
-        lastUpdatedDate: DateTime.now(),
-      ),
-      Vehicle(
-        id: '3',
-        name: 'Honda Beat',
-        type: 'Beat',
-        year: 2019,
-        plate: 'BA 9911 ZZ',
-        odometer: 42300,
-        isActive: false,
-        customStatusMessage: 'Nonaktif',
-        lastServiceDate: DateTime(2025, 11, 01),
-        lastUpdatedDate: DateTime.now().subtract(const Duration(days: 75)),
-      ),
-    ]);
-
-    // Default Service Records
-    _services.addAll([
-      ServiceRecord(
-        id: '1',
-        vehicleId: '1',
-        jenisServis: 'Servis Ringan & Ganti Oli Mesin',
-        tanggal: DateTime(2026, 8, 12),
-        kilometer: 12450,
-        biaya: 150000,
-        catatan: 'Ganti oli MPX 2 dan pembersihan CVT berkala.',
-        icon: Icons.build_outlined,
-      ),
-      ServiceRecord(
-        id: '2',
-        vehicleId: '1',
-        jenisServis: 'Ganti Oli & Filter Oli',
-        tanggal: DateTime(2026, 5, 15),
-        kilometer: 9500,
-        biaya: 85000,
-        catatan: 'Ganti oli mesin synthetic dan filter oli baru.',
-        icon: Icons.oil_barrel_outlined,
-      ),
-      ServiceRecord(
-        id: '3',
-        vehicleId: '1',
-        jenisServis: 'Ganti Kampas Rem',
-        tanggal: DateTime(2026, 2, 10),
-        kilometer: 6500,
-        biaya: 120000,
-        catatan: 'Ganti kampas rem depan original.',
-        icon: Icons.settings_outlined,
-      ),
-    ]);
-
-    // Default Reminders
-    _reminders.addAll([
-      ReminderModel(
-        id: '1',
-        vehicleId: '1',
-        title: 'Ganti Oli Mesin',
-        category: 'service',
-        vehicleName: 'Honda Scoopy (BA 4321 KZ)',
-        targetKm: 14450,
-        currentKm: 12450,
-        status: 'warning',
-        description: 'Gunakan oli AHM Oil SPX 2 10W-30 (0.8L) untuk performa optimal.',
-        isEnabled: true,
-      ),
-      ReminderModel(
-        id: '2',
-        vehicleId: '1',
-        title: 'Pajak STNK Tahunan',
-        category: 'tax',
-        vehicleName: 'Honda Scoopy (BA 4321 KZ)',
-        dueDate: DateTime.now().add(const Duration(days: 6)),
-        status: 'critical',
-        description: 'Jatuh tempo pembayaran PKB & SWDKLLJ di Samsat terdekat atau aplikasi Signal.',
-        isEnabled: true,
-      ),
-      ReminderModel(
-        id: '3',
-        vehicleId: '1',
-        title: 'Pemeriksaan CVT & Filter Udara',
-        category: 'service',
-        vehicleName: 'Honda Scoopy (BA 4321 KZ)',
-        targetKm: 15000,
-        currentKm: 12450,
-        status: 'safe',
-        description: 'Bersihkan saringan udara dan periksa roller CVT.',
-        isEnabled: true,
-      ),
-      ReminderModel(
-        id: '4',
-        vehicleId: '1',
-        title: 'Pajak STNK 5 Tahunan & Ganti Plat',
-        category: 'tax',
-        vehicleName: 'Honda Scoopy (BA 4321 KZ)',
-        dueDate: DateTime.now().add(const Duration(days: 350)),
-        status: 'safe',
-        description: 'Cek fisik kendaraan di Samsat Induk untuk perpanjangan masa berlaku STNK 5 tahun.',
-        isEnabled: true,
-      ),
-    ]);
   }
 
   // --- PERSISTENCE (LOCAL STORAGE VIA SHAREDPREFERENCES) ---
@@ -251,10 +122,8 @@ class AppDataStore extends ChangeNotifier {
       userId = prefs.getString('odotrack_userId') ?? userId;
       ApiService.instance.authToken = prefs.getString('odotrack_authToken');
       if (prefs.containsKey('odotrack_userName')) {
-        final savedName = prefs.getString('odotrack_userName');
-        userName = (savedName == null || savedName == 'Sheva') ? 'Nadila' : savedName;
-        final savedEmail = prefs.getString('odotrack_userEmail');
-        userEmail = (savedEmail == null || savedEmail == 'sheva@gmail.com') ? 'nadila@gmail.com' : savedEmail;
+        userName = prefs.getString('odotrack_userName') ?? userName;
+        userEmail = prefs.getString('odotrack_userEmail') ?? userEmail;
         userPhone = prefs.getString('odotrack_userPhone') ?? userPhone;
         userRole = prefs.getString('odotrack_userRole') ?? userRole;
         userPassword = prefs.getString('odotrack_userPassword') ?? userPassword;
@@ -408,11 +277,13 @@ class AppDataStore extends ChangeNotifier {
       final online = await ApiService.instance.checkHealth();
       isBackendConnected = online;
 
-      if (online) {
+      // Data hanya bisa ditarik setelah login, karena semua endpoint butuh JWT.
+      if (online && isLoggedIn) {
         // 0. Pastikan JWT token tersedia bila user sedang login
-        if (isLoggedIn && (ApiService.instance.authToken == null || ApiService.instance.authToken!.isEmpty)) {
-          final loginData = await ApiService.instance.login(userEmail, password: userPassword);
-          if (loginData == null) {
+        if (!_hasAuthToken) {
+          final loginResult = await ApiService.instance.login(userEmail, password: userPassword);
+          if (!loginResult.isSuccess && !loginResult.isOffline) {
+            // Akun dibuat saat offline dan belum ada di server: daftarkan sekarang.
             await ApiService.instance.register(
               userId: userId,
               name: userName,
@@ -423,6 +294,7 @@ class AppDataStore extends ChangeNotifier {
           }
           await _saveToPreferences();
         }
+        if (!_hasAuthToken) return;
 
         // 1. Kirim perubahan lokal yang tertunda saat offline ke PostgreSQL terlebih dahulu
         await _flushPendingSync();
@@ -475,6 +347,95 @@ class AppDataStore extends ChangeNotifier {
     await _syncWithBackend();
   }
 
+  bool get _hasAuthToken {
+    final token = ApiService.instance.authToken;
+    return token != null && token.isNotEmpty;
+  }
+
+  /// Menerapkan data akun yang dikembalikan server setelah login/register.
+  /// Bila akunnya berbeda dari akun yang tersimpan di perangkat, data lokal
+  /// akun sebelumnya dibersihkan agar tidak tercampur atau ikut tersinkron.
+  void _applyRemoteUser(Map<String, dynamic> user, String password) {
+    final remoteId = user['id']?.toString() ?? '';
+    if (remoteId.isNotEmpty && remoteId != userId) {
+      _vehicles.clear();
+      _services.clear();
+      _reminders.clear();
+      _pendingSync.clear();
+      _activeVehicleId = '';
+      userId = remoteId;
+    }
+    String? field(String key) {
+      final value = user[key]?.toString().trim();
+      return (value == null || value.isEmpty) ? null : value;
+    }
+
+    userName = field('name') ?? userName;
+    userEmail = field('email') ?? userEmail;
+    userPhone = field('phone') ?? userPhone;
+    userRole = field('role') ?? userRole;
+    userPassword = password.trim();
+    isLoggedIn = true;
+    isBackendConnected = true;
+  }
+
+  /// Login lewat backend PostgreSQL. Bila server tidak bisa dihubungi,
+  /// akun yang tersimpan di perangkat dipakai sebagai cadangan (offline).
+  /// Mengembalikan pesan error, atau null bila login berhasil.
+  Future<String?> login(String identifier, String password) async {
+    final trimmed = identifier.trim();
+    if (await ApiService.instance.checkHealth()) {
+      final result = await ApiService.instance.login(trimmed, password: password);
+      if (result.isSuccess) {
+        _applyRemoteUser(result.user!, password);
+        await _saveToPreferences();
+        notifyListeners();
+        await _syncWithBackend();
+        return null;
+      }
+      if (!result.isOffline) return result.errorMessage;
+    }
+
+    // Server tidak aktif: cocokkan dengan akun yang tersimpan di perangkat.
+    if (!verifyEmail(trimmed)) {
+      return 'Server tidak dapat dihubungi dan email "$trimmed" belum pernah login di perangkat ini.';
+    }
+    if (!verifyPassword(password, email: trimmed)) {
+      return 'Password salah! Silakan periksa kembali password Anda.';
+    }
+    _loginOffline();
+    return null;
+  }
+
+  /// Registrasi lewat backend PostgreSQL. Bila server tidak bisa dihubungi,
+  /// akun dibuat di perangkat dan didaftarkan ke server saat sinkronisasi berikutnya.
+  /// Mengembalikan pesan error, atau null bila registrasi berhasil.
+  Future<String?> register({
+    required String name,
+    required String email,
+    String phone = '',
+    String password = '',
+  }) async {
+    if (await ApiService.instance.checkHealth()) {
+      final result = await ApiService.instance.register(
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password: password,
+      );
+      if (result.isSuccess) {
+        _applyRemoteUser(result.user!, password);
+        await _saveToPreferences();
+        notifyListeners();
+        return null;
+      }
+      if (!result.isOffline) return result.errorMessage;
+    }
+
+    registerUser(name: name, email: email, phone: phone, password: password);
+    return null;
+  }
+
   // --- USER PROFILE & AUTH SYNC ---
 
   void registerUser({
@@ -517,19 +478,17 @@ class AppDataStore extends ChangeNotifier {
     final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
     if (!emailRegex.hasMatch(input)) return false;
 
-    // Email terdaftar atau akun bawaan Nadila
+    // Hanya akun yang pernah didaftarkan atau login di perangkat ini.
     final registered = userEmail.trim().toLowerCase();
-    return input == registered || input == 'nadila@gmail.com';
+    return registered.isNotEmpty && input == registered;
   }
 
   bool verifyPassword(String inputPassword, {String? email}) {
     final entered = inputPassword.trim();
-    if (entered.isEmpty) return false;
-    final targetEmail = (email ?? userEmail).trim().toLowerCase();
-    if (targetEmail == 'nadila@gmail.com' && userEmail.trim().toLowerCase() != 'nadila@gmail.com') {
-      return entered == '123456';
+    if (entered.isEmpty || userPassword.isEmpty) return false;
+    if (email != null && email.trim().toLowerCase() != userEmail.trim().toLowerCase()) {
+      return false;
     }
-    if (userPassword.isEmpty) return false;
     return entered == userPassword;
   }
 
@@ -544,32 +503,13 @@ class AppDataStore extends ChangeNotifier {
     return true;
   }
 
-  void loginUser(String identifier, {String password = ''}) {
-    final trimmed = identifier.trim();
-    if (trimmed.isNotEmpty) {
-      if (trimmed.toLowerCase() == 'nadila@gmail.com' &&
-          userEmail.trim().toLowerCase() != 'nadila@gmail.com') {
-        userId = 'u_default';
-        userName = 'Nadila';
-        userEmail = 'nadila@gmail.com';
-        userPassword = '123456';
-        _initDefaultData();
-      } else if (trimmed.contains('@')) {
-        userEmail = trimmed;
-        final prefix = trimmed.split('@').first;
-        if (prefix.isNotEmpty && (userName.isEmpty || userName == 'Sheva')) {
-          userName = prefix[0].toUpperCase() + prefix.substring(1);
-        }
-      } else {
-        userPhone = trimmed;
-      }
-      isLoggedIn = true;
-      _saveToPreferences();
-      notifyListeners();
-
-      // Sync to PostgreSQL backend & persist returned JWT
-      ApiService.instance.login(identifier, password: password).then((_) => _saveToPreferences());
-    }
+  /// Login offline: dipanggil setelah email & password cocok dengan akun
+  /// yang tersimpan di perangkat. Token JWT diambil saat server kembali aktif.
+  void _loginOffline() {
+    isLoggedIn = true;
+    isBackendConnected = false;
+    _saveToPreferences();
+    notifyListeners();
   }
 
   void logoutUser() {
