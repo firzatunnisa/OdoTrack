@@ -469,8 +469,8 @@ class _DashboardPageState extends State<DashboardPage> {
                                     const SizedBox(width: 5),
                                     Text(
                                       store.isBackendConnected
-                                          ? 'PostgreSQL Terhubung'
-                                          : 'Mode Offline (Data Lokal)',
+                                          ? 'Online'
+                                          : 'Offline',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -634,17 +634,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                       ),
                                     );
                                     if (newV != null) {
-                                      store.addVehicle(
-                                        Vehicle(
-                                          id: DateTime.now().millisecondsSinceEpoch.toString(),
-                                          name: '${newV['brand']} ${newV['model']}'.trim(),
-                                          type: newV['model'] ?? 'Matic',
-                                          year: int.tryParse(newV['year']?.toString() ?? '2021') ?? 2021,
-                                          plate: newV['plate'] ?? '',
-                                          odometer: int.tryParse(newV['odometer']?.toString() ?? '0') ?? 0,
-                                          imagePath: newV['imagePath'],
-                                        ),
-                                      );
+                                      store.addVehicle(Vehicle.fromMap(newV));
                                     }
                                   },
                                   icon: const Icon(Icons.add, size: 18),
