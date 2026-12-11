@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -9,11 +11,26 @@ class ForgotPasswordPage extends StatefulWidget {
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final _emailController = TextEditingController();
+  final _newPasswordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _isSubmitted = false;
+  bool _obscurePassword = true;
 
   void _handleReset() {
     if (_formKey.currentState!.validate()) {
+      final email = _emailController.text.trim();
+      final newPass = _newPasswordController.text.trim();
+      final ok = AppDataStore.instance.resetPassword(email, newPass);
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Email "$email" tidak terdaftar di perangkat ini.'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
       setState(() {
         _isSubmitted = true;
       });
@@ -23,6 +40,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   void dispose() {
     _emailController.dispose();
+    _newPasswordController.dispose();
     super.dispose();
   }
 
@@ -31,7 +49,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     final emailText = _emailController.text.trim();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEDE9F6),
+      backgroundColor: AppColors.primaryLight,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -106,7 +124,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Masukkan email terdaftar untuk menerima tautan reset password.',
+            'Masukkan email terdaftar dan password baru untuk mereset akunmu.',
             style: TextStyle(
               fontSize: 13,
               color: Color(0xFF64748B),
@@ -167,6 +185,59 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               return null;
             },
           ),
+          const SizedBox(height: 16),
+
+          // New Password Field
+          const Text(
+            'Password Baru',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _newPasswordController,
+            obscureText: _obscurePassword,
+            decoration: InputDecoration(
+              hintText: 'Minimal 6 karakter',
+              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+              prefixIcon: Icon(Icons.lock_outline, size: 20, color: Colors.grey.shade500),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  size: 20,
+                  color: Colors.grey.shade600,
+                ),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFF5B50E5), width: 1.5),
+              ),
+            ),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) {
+                return 'Password baru wajib diisi';
+              }
+              if (v.trim().length < 6) {
+                return 'Password minimal 6 karakter';
+              }
+              return null;
+            },
+          ),
           const SizedBox(height: 24),
 
           // Submit Button
@@ -184,7 +255,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 ),
               ),
               child: const Text(
-                'Kirim Link Reset',
+                'Simpan Password Baru',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ),
@@ -227,7 +298,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         const SizedBox(height: 20),
         const Text(
-          'Periksa Email Kamu',
+          'Password Diperbarui',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -236,7 +307,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Kami telah mengirimkan tautan reset password ke $email. Tidak ada email yang masuk? Coba periksa folder spam.',
+          'Password untuk akun $email berhasil diperbarui. Silakan masuk kembali menggunakan password barumu.',
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,

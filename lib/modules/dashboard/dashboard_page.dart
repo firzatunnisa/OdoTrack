@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'widgets/active_vehicle_card.dart';
 import 'widgets/quick_action_button.dart';
 import 'widgets/reminder_summary_card.dart';
@@ -14,6 +15,7 @@ import 'models/reminder_model.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
+import '../../widgets/device_registration_card.dart';
 import '../../utils/formatters.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -46,6 +48,7 @@ class _DashboardPageState extends State<DashboardPage> {
             TextField(
               controller: controller,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               autofocus: true,
               decoration: InputDecoration(
                 labelText: 'Kilometer Sekarang',
@@ -597,96 +600,156 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                         ],
 
-                        // 1. Active Vehicle Card
-                        ActiveVehicleCard(
-                          vehicle: vehicleSummary,
-                          onUpdateOdo: () => _showUpdateKmDialog(activeVehicle),
-                          onSwitchVehicle: () => _showSwitchVehicleModal(vehicles, activeVehicle.id),
-                        ),
+                        // 1. Active Vehicle Card (atau Empty State jika belum ada motor)
+                        if (vehicles.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(Icons.two_wheeler_outlined, size: 44, color: AppColors.primary),
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Belum Ada Kendaraan',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Tambahkan motor pertamamu untuk mulai mencatat servis dan pengingat pajak.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                                ),
+                                const SizedBox(height: 14),
+                                ElevatedButton.icon(
+                                  onPressed: () async {
+                                    final newV = await Navigator.push<Map<String, dynamic>>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const AddVehiclePage(),
+                                      ),
+                                    );
+                                    if (newV != null) {
+                                      store.addVehicle(
+                                        Vehicle(
+                                          id: DateTime.now().millisecondsSinceEpoch.toString(),
+                                          name: '${newV['brand']} ${newV['model']}'.trim(),
+                                          type: newV['model'] ?? 'Matic',
+                                          year: int.tryParse(newV['year']?.toString() ?? '2021') ?? 2021,
+                                          plate: newV['plate'] ?? '',
+                                          odometer: int.tryParse(newV['odometer']?.toString() ?? '0') ?? 0,
+                                          imagePath: newV['imagePath'],
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: const Text('Tambah Motor'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          ActiveVehicleCard(
+                            vehicle: vehicleSummary,
+                            onUpdateOdo: () => _showUpdateKmDialog(activeVehicle),
+                            onSwitchVehicle: () => _showSwitchVehicleModal(vehicles, activeVehicle.id),
+                          ),
                         const SizedBox(height: 16),
 
-                        // FR-06 & FR-08: Estimasi Servis & Alert Banner
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isServiceUrgent
-                                  ? AppColors.error.withValues(alpha: 0.5)
-                                  : AppColors.border,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
+                        // FR-06 & FR-08: Estimasi Servis & Alert Banner (hanya tampil jika ada kendaraan)
+                        if (vehicles.isNotEmpty) ...[
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isServiceUrgent
+                                    ? AppColors.error.withValues(alpha: 0.5)
+                                    : AppColors.border,
                               ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    isServiceUrgent
-                                        ? Icons.notifications_active
-                                        : Icons.schedule,
-                                    size: 18,
-                                    color: isServiceUrgent ? AppColors.error : AppColors.primary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    remainingDays < 0
-                                        ? 'Peringatan Servis Terlambat!'
-                                        : (isServiceUrgent
-                                            ? 'Peringatan Servis Dini (H-$remainingDays)'
-                                            : 'Estimasi Servis Berikutnya'),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: isServiceUrgent ? AppColors.error : AppColors.textPrimary,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      isServiceUrgent
+                                          ? Icons.notifications_active
+                                          : Icons.schedule,
+                                      size: 18,
+                                      color: isServiceUrgent ? AppColors.error : AppColors.primary,
                                     ),
-                                  ),
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: statusBgColor,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      statusLabel,
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      remainingDays < 0
+                                          ? 'Peringatan Servis Terlambat!'
+                                          : (isServiceUrgent
+                                              ? 'Peringatan Servis Dini (H-$remainingDays)'
+                                              : 'Estimasi Servis Berikutnya'),
                                       style: TextStyle(
-                                        fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: statusTextColor,
+                                        fontSize: 13,
+                                        color: isServiceUrgent ? AppColors.error : AppColors.textPrimary,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Target: ${Formatters.number(targetKm)} km atau ${Formatters.date(targetDate)}',
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                remainingDays < 0
-                                    ? 'Sisa $remainingKm km • Terlambat ${remainingDays.abs()} hari yang lalu!'
-                                    : 'Sisa $remainingKm km / $remainingDays hari (Faktor tercepat: $limitingFactor)',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: remainingDays < 0 ? AppColors.error : Colors.grey.shade600,
-                                  fontWeight: remainingDays < 0 ? FontWeight.bold : FontWeight.normal,
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: statusBgColor,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        statusLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: statusTextColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Target: ${Formatters.number(targetKm)} km atau ${Formatters.date(targetDate)}',
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  remainingDays < 0
+                                      ? 'Sisa $remainingKm km • Terlambat ${remainingDays.abs()} hari yang lalu!'
+                                      : 'Sisa $remainingKm km / $remainingDays hari (Faktor tercepat: $limitingFactor)',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: remainingDays < 0 ? AppColors.error : Colors.grey.shade600,
+                                    fontWeight: remainingDays < 0 ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 20),
+                          const SizedBox(height: 20),
+                        ],
 
                         // 2. Aksi Cepat: Exactly 2 equal buttons (Detail Kendaraan & Servis)
                         const Text(
@@ -772,21 +835,37 @@ class _DashboardPageState extends State<DashboardPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        ...displayReminders.take(3).map(
-                              (r) => ReminderSummaryCard(
-                                reminder: r,
-                                onTap: () {
-                                  if (widget.isEmbedded) {
-                                    MainScreen.switchTab(context, 2);
-                                  } else {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(builder: (_) => const ReminderPage()),
-                                    );
-                                  }
-                                },
-                              ),
+                        if (displayReminders.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.border),
                             ),
+                            child: const Text(
+                              'Belum ada pengingat servis atau pajak.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.grey, fontSize: 13),
+                            ),
+                          )
+                        else
+                          ...displayReminders.take(3).map(
+                                (r) => ReminderSummaryCard(
+                                  reminder: r,
+                                  onTap: () {
+                                    if (widget.isEmbedded) {
+                                      MainScreen.switchTab(context, 2);
+                                    } else {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => const ReminderPage()),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ),
                         const SizedBox(height: 24),
 
                         // 4. Riwayat Servis Terbaru (reactive)
@@ -850,6 +929,8 @@ class _DashboardPageState extends State<DashboardPage> {
                                   },
                                 ),
                               ),
+                        const SizedBox(height: 20),
+                        const DeviceRegistrationCard(),
                         const SizedBox(height: 24),
                       ],
                     ),

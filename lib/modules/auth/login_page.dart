@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
 import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/theme/app_colors.dart';
 import 'register_page.dart';
 import 'forgot_password_page.dart';
 import 'widgets/google_sign_in_sheet.dart';
@@ -47,8 +48,8 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
-      // 2. Real Password Verification (Default: 123456 or registered password)
-      if (!AppDataStore.instance.verifyPassword(enteredPassword)) {
+      // 2. Real Password Verification
+      if (!AppDataStore.instance.verifyPassword(enteredPassword, email: identifier)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Row(
@@ -70,7 +71,7 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
-      AppDataStore.instance.loginUser(identifier);
+      AppDataStore.instance.loginUser(identifier, password: enteredPassword);
       final currentName = AppDataStore.instance.userName;
 
       Navigator.pushAndRemoveUntil(
@@ -98,7 +99,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEDE9F6),
+      backgroundColor: AppColors.primaryLight,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

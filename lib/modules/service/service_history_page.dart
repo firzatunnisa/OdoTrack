@@ -18,6 +18,16 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
   final List<String> _filters = ['Semua', 'Servis Ringan', 'Ganti Oli', 'Ganti Kampas Rem'];
 
   Future<void> _openAddService(int lastOdometer) async {
+    if (AppDataStore.instance.vehicles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tambahkan kendaraan terlebih dahulu di tab Kendaraan sebelum mencatat servis.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     await Navigator.push<ServiceRecord>(
       context,
       MaterialPageRoute(
@@ -128,6 +138,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     return ListenableBuilder(
       listenable: AppDataStore.instance,
       builder: (context, _) {
+        final hasVehicles = AppDataStore.instance.vehicles.isNotEmpty;
         final records = AppDataStore.instance.services;
         final activeVId = AppDataStore.instance.activeVehicleId;
         final estimate = AppDataStore.instance.calculateNextServiceEstimate(activeVId);
@@ -159,25 +170,26 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
         }).toList();
 
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.primaryLight,
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios, color: Colors.black, size: 20),
+              icon: const Icon(Icons.arrow_back_ios, color: Colors.white, size: 20),
               onPressed: () => Navigator.maybePop(context),
             ),
             title: const Text(
               'Riwayat Servis',
-              style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
             ),
-            centerTitle: true,
+            centerTitle: false,
           ),
           body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
             children: [
               // FR-08: Banner Notifikasi H-7 Servis jika waktu/kilometer mendekati
-              if (isH7Urgent || isKmUrgent) ...[
+              if (hasVehicles && (isH7Urgent || isKmUrgent)) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: 14),
                   padding: const EdgeInsets.all(14),
@@ -224,82 +236,84 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                 ),
               ],
 
-              // 1. Banner Estimasi Servis Berikutnya (FR-06: Waktu atau Kilometer tercapai lebih dulu)
-              Container(
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
+              // 1. Banner Estimasi Servis Berikutnya (FR-06: hanya tampil jika sudah ada kendaraan)
+              if (hasVehicles) ...[
+                Container(
+                  padding: const EdgeInsets.all(16.0),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.calendar_month, color: AppColors.primary, size: 22),
                           ),
-                          child: const Icon(Icons.calendar_month, color: AppColors.primary, size: 22),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Estimasi Servis Berikutnya',
-                                style: TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Estimasi Servis Berikutnya',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Berdasarkan riwayat, servis disarankan pada ${Formatters.date(targetDate)} atau ${Formatters.number(targetKm)} km.',
-                                style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 12,
-                                  height: 1.4,
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Berdasarkan riwayat, servis disarankan pada ${Formatters.date(targetDate)} atau ${Formatters.number(targetKm)} km.',
+                                  style: const TextStyle(
+                                    color: Colors.black87,
+                                    fontSize: 12,
+                                    height: 1.4,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: statusBgColor,
-                            borderRadius: BorderRadius.circular(6),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: statusBgColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(color: statusTextColor, fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
                           ),
-                          child: Text(
-                            statusLabel,
-                            style: TextStyle(color: statusTextColor, fontSize: 11, fontWeight: FontWeight.bold),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Sisa ${Formatters.number(remainingKm)} km / $remainingDays hari (Tercapai duluan: $limitingFactor)',
+                              style: TextStyle(color: Colors.grey.shade700, fontSize: 11, fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Sisa ${Formatters.number(remainingKm)} km / $remainingDays hari (Tercapai duluan: $limitingFactor)',
-                            style: TextStyle(color: Colors.grey.shade700, fontSize: 11, fontWeight: FontWeight.w500),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
 
               // 2. Kartu Ringkasan (Total Biaya & Jumlah Servis)
               Row(

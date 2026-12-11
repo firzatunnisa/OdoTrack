@@ -20,6 +20,7 @@ class ApiService {
   }
 
   String baseUrl = defaultBaseUrl;
+  String get serverOrigin => baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
   final Duration timeoutDuration = const Duration(seconds: 4);
 
   Map<String, String> get _headers => {
@@ -52,9 +53,11 @@ class ApiService {
 
   // --- AUTH ---
   Future<Map<String, dynamic>?> register({
+    String? userId,
     required String name,
     required String email,
     String phone = '',
+    String password = '',
   }) async {
     try {
       final res = await http
@@ -62,9 +65,11 @@ class ApiService {
             Uri.parse('$baseUrl/auth/register'),
             headers: _headers,
             body: jsonEncode({
+              if (userId != null && userId.isNotEmpty) 'userId': userId,
               'name': name,
               'email': email,
               'phone': phone,
+              'password': password,
             }),
           )
           .timeout(timeoutDuration);
@@ -77,13 +82,16 @@ class ApiService {
     return null;
   }
 
-  Future<Map<String, dynamic>?> login(String identifier) async {
+  Future<Map<String, dynamic>?> login(String identifier, {String password = ''}) async {
     try {
       final res = await http
           .post(
             Uri.parse('$baseUrl/auth/login'),
             headers: _headers,
-            body: jsonEncode({'identifier': identifier}),
+            body: jsonEncode({
+              'identifier': identifier,
+              'password': password,
+            }),
           )
           .timeout(timeoutDuration);
       if (res.statusCode == 200) {
@@ -95,10 +103,34 @@ class ApiService {
     return null;
   }
 
-  // --- VEHICLES ---
-  Future<List<Vehicle>?> fetchVehicles() async {
+  Future<bool> resetPassword({
+    required String email,
+    required String newPassword,
+  }) async {
     try {
-      final res = await http.get(Uri.parse('$baseUrl/vehicles'), headers: _headers).timeout(timeoutDuration);
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/reset-password'),
+            headers: _headers,
+            body: jsonEncode({
+              'email': email,
+              'newPassword': newPassword,
+            }),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] resetPassword error: $e');
+      return false;
+    }
+  }
+
+  // --- VEHICLES ---
+  Future<List<Vehicle>?> fetchVehicles({String userId = 'u_default'}) async {
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl/vehicles?userId=${Uri.encodeComponent(userId)}'), headers: _headers)
+          .timeout(timeoutDuration);
       if (res.statusCode == 200) {
         final List list = jsonDecode(res.body)['data'];
         return list.map((item) {
@@ -124,10 +156,11 @@ class ApiService {
     return null;
   }
 
-  Future<bool> saveVehicle(Vehicle v) async {
+  Future<bool> saveVehicle(Vehicle v, {String userId = 'u_default'}) async {
     try {
       final body = jsonEncode({
         'id': v.id,
+        'userId': userId,
         'name': v.name,
         'type': v.type,
         'year': v.year,
@@ -161,9 +194,12 @@ class ApiService {
   }
 
   // --- SERVICES ---
-  Future<List<ServiceRecord>?> fetchServices() async {
+  Future<List<ServiceRecord>?> fetchServices({String? userId}) async {
     try {
-      final res = await http.get(Uri.parse('$baseUrl/services'), headers: _headers).timeout(timeoutDuration);
+      final uri = userId != null && userId.isNotEmpty
+          ? Uri.parse('$baseUrl/services?userId=${Uri.encodeComponent(userId)}')
+          : Uri.parse('$baseUrl/services');
+      final res = await http.get(uri, headers: _headers).timeout(timeoutDuration);
       if (res.statusCode == 200) {
         final List list = jsonDecode(res.body)['data'];
         return list.map((item) {
@@ -220,9 +256,12 @@ class ApiService {
   }
 
   // --- REMINDERS ---
-  Future<List<ReminderModel>?> fetchReminders() async {
+  Future<List<ReminderModel>?> fetchReminders({String? userId}) async {
     try {
-      final res = await http.get(Uri.parse('$baseUrl/reminders'), headers: _headers).timeout(timeoutDuration);
+      final uri = userId != null && userId.isNotEmpty
+          ? Uri.parse('$baseUrl/reminders?userId=${Uri.encodeComponent(userId)}')
+          : Uri.parse('$baseUrl/reminders');
+      final res = await http.get(uri, headers: _headers).timeout(timeoutDuration);
       if (res.statusCode == 200) {
         final List list = jsonDecode(res.body)['data'];
         return list.map((item) {
@@ -297,9 +336,11 @@ class ApiService {
   }
 
   // --- PROFILE & SETTINGS ---
-  Future<Map<String, dynamic>?> fetchProfile() async {
+  Future<Map<String, dynamic>?> fetchProfile({String userId = 'u_default'}) async {
     try {
-      final res = await http.get(Uri.parse('$baseUrl/profile'), headers: _headers).timeout(timeoutDuration);
+      final res = await http
+          .get(Uri.parse('$baseUrl/profile?userId=${Uri.encodeComponent(userId)}'), headers: _headers)
+          .timeout(timeoutDuration);
       if (res.statusCode == 200) {
         return jsonDecode(res.body)['data'];
       }
@@ -309,13 +350,13 @@ class ApiService {
     return null;
   }
 
-  Future<bool> updateProfile(String name, String role) async {
+  Future<bool> updateProfile(String name, String role, {String userId = 'u_default'}) async {
     try {
       final res = await http
           .put(
             Uri.parse('$baseUrl/profile'),
             headers: _headers,
-            body: jsonEncode({'name': name, 'role': role}),
+            body: jsonEncode({'userId': userId, 'name': name, 'role': role}),
           )
           .timeout(timeoutDuration);
       return res.statusCode == 200;
@@ -326,6 +367,7 @@ class ApiService {
   }
 
   Future<bool> updateSettings({
+    String userId = 'u_default',
     required bool service,
     required bool tax,
     required bool h7,
@@ -339,6 +381,7 @@ class ApiService {
             Uri.parse('$baseUrl/profile/settings'),
             headers: _headers,
             body: jsonEncode({
+              'userId': userId,
               'notifService': service,
               'notifTax': tax,
               'notifH7': h7,
@@ -351,6 +394,25 @@ class ApiService {
       return res.statusCode == 200;
     } catch (e) {
       debugPrint('[ApiService] updateSettings error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> registerDeviceToken({
+    required String userId,
+    required String fcmToken,
+  }) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/notifications/register-device'),
+            headers: _headers,
+            body: jsonEncode({'userId': userId, 'fcmToken': fcmToken}),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] registerDeviceToken error: $e');
       return false;
     }
   }

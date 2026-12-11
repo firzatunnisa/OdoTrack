@@ -1,6 +1,35 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { saveBase64Image } = require('../utils/imageStorage');
+
+const PLATE_REGEX = /^[A-Z]{1,2}\s\d{1,4}(\s[A-Z]{1,3})?$/;
+
+function validateVehiclePayload({ name, year, plate, odometer }, isUpdate = false) {
+  const maxYear = new Date().getFullYear() + 1;
+  if (!isUpdate && (!name || !plate)) {
+    return 'Nama dan plat nomor wajib diisi!';
+  }
+  if (plate !== undefined && plate !== null) {
+    const normalizedPlate = String(plate).trim().toUpperCase();
+    if (!PLATE_REGEX.test(normalizedPlate)) {
+      return 'Format plat nomor tidak valid (contoh: B 1234 ABC atau BA 1234)!';
+    }
+  }
+  if (year !== undefined && year !== null) {
+    const parsedYear = parseInt(year, 10);
+    if (Number.isNaN(parsedYear) || parsedYear < 1980 || parsedYear > maxYear) {
+      return `Tahun pembuatan harus antara 1980 - ${maxYear}!`;
+    }
+  }
+  if (odometer !== undefined && odometer !== null) {
+    const parsedOdo = parseInt(odometer, 10);
+    if (Number.isNaN(parsedOdo) || parsedOdo < 0) {
+      return 'Odometer tidak boleh negatif!';
+    }
+  }
+  return null;
+}
 
 // GET /api/vehicles - Dapatkan semua kendaraan
 router.get('/', async (req, res) => {
@@ -11,7 +40,7 @@ router.get('/', async (req, res) => {
              TO_CHAR(last_service_date, 'YYYY-MM-DD') AS last_service_date,
              image_path, created_at, updated_at
       FROM vehicles
-      WHERE user_id = $1 OR user_id = 'u_default'
+      WHERE user_id = $1
       ORDER BY created_at ASC;
     `;
     const result = await db.query(query, [userId]);
@@ -26,15 +55,27 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { id, userId, name, type, year, plate, odometer, isActive, statusMessage, imagePath } = req.body;
-    if (!name || !plate) {
-      return res.status(400).json({ success: false, message: 'Nama dan plat nomor wajib diisi!' });
+    const validationError = validateVehiclePayload({ name, year, plate, odometer }, false);
+    if (validationError) {
+      return res.status(400).json({ success: false, message: validationError });
     }
 
     const vehicleId = id || 'v_' + Date.now();
     const ownerId = userId || 'u_default';
+    const storedImagePath = saveBase64Image(imagePath, 'vehicle');
     const query = `
       INSERT INTO vehicles (id, user_id, name, type, year, plate, odometer, is_active, status_message, image_path)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      ON CONFLICT (id) DO UPDATE SET
+        name = EXCLUDED.name,
+        type = EXCLUDED.type,
+        year = EXCLUDED.year,
+        plate = EXCLUDED.plate,
+        odometer = EXCLUDED.odometer,
+        is_active = EXCLUDED.is_active,
+        status_message = EXCLUDED.status_message,
+        image_path = COALESCE(EXCLUDED.image_path, vehicles.image_path),
+        updated_at = CURRENT_TIMESTAMP
       RETURNING *;
     `;
     const values = [
@@ -47,7 +88,7 @@ router.post('/', async (req, res) => {
       parseInt(odometer || '0', 10),
       isActive !== false,
       statusMessage || 'Aktif',
-      imagePath || null,
+      storedImagePath,
     ];
     const result = await db.query(query, values);
     res.status(201).json({ success: true, message: 'Kendaraan berhasil disimpan!', data: result.rows[0] });
@@ -62,6 +103,12 @@ router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { name, type, year, plate, odometer, isActive, statusMessage, imagePath } = req.body;
+    const validationError = validateVehiclePayload({ name, year, plate, odometer }, true);
+    if (validationError) {
+      return res.status(400).json({ success: false, message: validationError });
+    }
+
+    const storedImagePath = imagePath !== undefined ? saveBase64Image(imagePath, 'vehicle') : null;
 
     const query = `
       UPDATE vehicles SET
@@ -85,7 +132,7 @@ router.put('/:id', async (req, res) => {
       odometer !== undefined ? parseInt(odometer, 10) : null,
       isActive,
       statusMessage,
-      imagePath,
+      storedImagePath,
       id,
     ];
     const result = await db.query(query, values);

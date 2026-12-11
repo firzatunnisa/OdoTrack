@@ -28,7 +28,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
         final activeId = AppDataStore.instance.activeVehicleId;
 
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.primaryLight,
           appBar: AppBar(
             backgroundColor: AppColors.primary,
             elevation: 0,

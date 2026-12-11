@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "460025605068",
+    "project_id": "notifikasi-2411523025",
+    "storage_bucket": "notifikasi-2411523025.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:460025605068:android:74170d9892ee71286a8b69",
+        "android_client_info": {
+          "package_name": "com.example.odotrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5oiqHDg9Y16ACPjr38Ouuu9IrNy0-lnc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

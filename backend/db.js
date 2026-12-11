@@ -89,6 +89,8 @@ async function initTables() {
           sound_enabled BOOLEAN DEFAULT TRUE,
           updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS fcm_token TEXT;
     `);
 
     // Pastikan user demo 'u_default' ada

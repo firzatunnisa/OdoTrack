@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:odotrack/modules/service/service_record.dart';
 import 'package:odotrack/services/app_data_store.dart';
@@ -40,9 +41,17 @@ class _AddServicePageState extends State<AddServicePage> {
   @override
   void initState() {
     super.initState();
-    _selectedVehicleId = widget.existingRecord?.vehicleId ??
+    final vehicles = AppDataStore.instance.vehicles;
+    final candidateId = widget.existingRecord?.vehicleId ??
         widget.defaultVehicleId ??
         AppDataStore.instance.activeVehicleId;
+    if (vehicles.any((v) => v.id == candidateId)) {
+      _selectedVehicleId = candidateId;
+    } else if (vehicles.isNotEmpty) {
+      _selectedVehicleId = vehicles.first.id;
+    } else {
+      _selectedVehicleId = candidateId;
+    }
 
     if (isEdit) {
       final rec = widget.existingRecord!;
@@ -69,11 +78,12 @@ class _AddServicePageState extends State<AddServicePage> {
   }
 
   void _selectDate(BuildContext context) async {
+    final now = DateTime.now();
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
+      initialDate: _selectedDate.isAfter(now) ? now : _selectedDate,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      lastDate: now,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -363,10 +373,28 @@ class _AddServicePageState extends State<AddServicePage> {
       return;
     }
 
-    // FR-14: Validasi kilometer tidak boleh lebih kecil dari entri sebelumnya
-    if (!isEdit && km < widget.lastOdometer) {
+    final vehicles = AppDataStore.instance.vehicles;
+    if (vehicles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tambahkan kendaraan terlebih dahulu sebelum mencatat servis.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final selectedVehicle = vehicles.firstWhere(
+      (v) => v.id == _selectedVehicleId,
+      orElse: () => vehicles.first,
+    );
+    final minOdometer = selectedVehicle.odometer;
+
+    // FR-14: Validasi kilometer tidak boleh lebih kecil dari odometer kendaraan terpilih
+    if (!isEdit && km < minOdometer) {
       setState(() {
-        _kmErrorText = 'Kilometer tidak boleh lebih kecil dari entri sebelumnya (${Formatters.number(widget.lastOdometer)} km).';
+        _kmErrorText = 'Kilometer tidak boleh lebih kecil dari odometer saat ini (${Formatters.number(minOdometer)} km).';
       });
       return;
     }
@@ -378,8 +406,8 @@ class _AddServicePageState extends State<AddServicePage> {
     }
 
     int? cost = int.tryParse(costRaw);
-    if (cost == null) {
-      setState(() => _costErrorText = 'Format biaya tidak valid.');
+    if (cost == null || cost <= 0) {
+      setState(() => _costErrorText = 'Biaya servis harus lebih dari Rp 0.');
       return;
     }
 
@@ -409,18 +437,19 @@ class _AddServicePageState extends State<AddServicePage> {
     final vehicles = AppDataStore.instance.vehicles;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
           isEdit ? 'Ubah Riwayat Servis' : 'Tambah Riwayat Servis',
-          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.close, color: Colors.black),
+            icon: const Icon(Icons.close, color: Colors.white),
             onPressed: () => Navigator.pop(context),
           ),
         ],
@@ -444,7 +473,9 @@ class _AddServicePageState extends State<AddServicePage> {
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     isExpanded: true,
-                    value: _selectedVehicleId,
+                    value: vehicles.any((v) => v.id == _selectedVehicleId)
+                        ? _selectedVehicleId
+                        : vehicles.first.id,
                     items: vehicles
                         .map((v) => DropdownMenuItem(
                               value: v.id,
@@ -492,6 +523,7 @@ class _AddServicePageState extends State<AddServicePage> {
             TextFormField(
               controller: _kmController,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) {
                 if (_kmErrorText != null) setState(() => _kmErrorText = null);
               },
@@ -509,6 +541,7 @@ class _AddServicePageState extends State<AddServicePage> {
             TextFormField(
               controller: _costController,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) {
                 if (_costErrorText != null) setState(() => _costErrorText = null);
               },

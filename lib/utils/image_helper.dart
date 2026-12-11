@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/api_service.dart';
 
 class ImageHelper {
   /// Picks an image from camera or gallery and returns it as a Base64 string.
@@ -37,7 +38,7 @@ class ImageHelper {
     }
   }
 
-  /// Renders a base64 image or a custom fallback widget.
+  /// Renders a network URL (/uploads/... or http...) or base64 image with a fallback widget.
   static Widget buildImage({
     required String? data,
     required Widget fallback,
@@ -45,7 +46,23 @@ class ImageHelper {
     double? height,
     BoxFit fit = BoxFit.cover,
   }) {
-    final bytes = decodeBase64(data);
+    if (data == null || data.trim().isEmpty) return fallback;
+    final trimmed = data.trim();
+    if (trimmed.startsWith('/uploads/') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://')) {
+      final url = trimmed.startsWith('/')
+          ? '${ApiService.instance.serverOrigin}$trimmed'
+          : trimmed;
+      return Image.network(
+        url,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    final bytes = decodeBase64(trimmed);
     if (bytes == null) return fallback;
     return Image.memory(
       bytes,

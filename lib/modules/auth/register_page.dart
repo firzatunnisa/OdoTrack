@@ -67,7 +67,7 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEDE9F6),
+      backgroundColor: AppColors.primaryLight,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -155,8 +155,12 @@ class _RegisterPageState extends State<RegisterPage> {
                               if (v == null || v.trim().isEmpty) {
                                 return 'Nama lengkap wajib diisi';
                               }
-                              if (v.trim().length < 2) {
+                              final trimmed = v.trim();
+                              if (trimmed.length < 2) {
                                 return 'Nama minimal 2 karakter';
+                              }
+                              if (!RegExp(r"^[a-zA-Z\s.'-]+$").hasMatch(trimmed)) {
+                                return 'Nama hanya boleh berisi huruf';
                               }
                               return null;
                             },
@@ -212,9 +216,9 @@ class _RegisterPageState extends State<RegisterPage> {
                             ),
                             validator: (v) {
                               if (v != null && v.trim().isNotEmpty) {
-                                final isPhone = RegExp(r'^[0-9+]{9,15}$').hasMatch(v.trim());
+                                final isPhone = RegExp(r'^(\+62|62|0)[0-9]{8,13}$').hasMatch(v.trim());
                                 if (!isPhone) {
-                                  return 'Nomor telepon minimal 9 digit angka';
+                                  return 'Format nomor telepon tidak valid (contoh: 081234567890)';
                                 }
                               }
                               return null;

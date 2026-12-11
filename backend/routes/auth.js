@@ -5,18 +5,19 @@ const db = require('../db');
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, phone, password } = req.body;
+    const { userId: reqUserId, name, email, phone, password } = req.body;
     if (!name || !email) {
       return res.status(400).json({ success: false, message: 'Nama dan email wajib diisi!' });
     }
 
-    const userId = 'u_' + Date.now();
+    const userId = (reqUserId && reqUserId.trim()) ? reqUserId.trim() : ('u_' + Date.now());
     const query = `
       INSERT INTO users (id, name, email, phone, role, password)
       VALUES ($1, $2, $3, $4, $5, $6)
       ON CONFLICT (email) DO UPDATE SET
         name = EXCLUDED.name,
         phone = EXCLUDED.phone,
+        password = COALESCE(NULLIF(EXCLUDED.password, ''), users.password),
         updated_at = CURRENT_TIMESTAMP
       RETURNING id, name, email, phone, role, created_at;
     `;
@@ -52,7 +53,7 @@ router.post('/login', async (req, res) => {
 
     const trimmed = identifier.trim().toLowerCase();
     const query = `
-      SELECT id, name, email, phone, role, created_at
+      SELECT id, name, email, phone, role, password, created_at
       FROM users
       WHERE email = $1 OR phone = $2
       LIMIT 1;
@@ -60,44 +61,49 @@ router.post('/login', async (req, res) => {
     const result = await db.query(query, [trimmed, trimmed]);
 
     if (result.rows.length === 0) {
-      // Jika belum terdaftar, buat akun dinamis untuk mempermudah login
-      const userId = 'u_' + Date.now();
-      let derivedName = 'Pengguna';
-      if (trimmed.includes('@')) {
-        const prefix = trimmed.split('@')[0];
-        derivedName = prefix.charAt(0).toUpperCase() + prefix.slice(1);
-      }
-
-      const insertQuery = `
-        INSERT INTO users (id, name, email, phone, role)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, name, email, phone, role, created_at;
-      `;
-      const insertResult = await db.query(insertQuery, [
-        userId,
-        derivedName,
-        trimmed.includes('@') ? trimmed : `${trimmed}@odotrack.id`,
-        trimmed.includes('@') ? '' : trimmed,
-        'Pemilik Kendaraan Pribadi',
-      ]);
-
-      const newUser = insertResult.rows[0];
-      await db.query('INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING;', [newUser.id]);
-
-      return res.json({
-        success: true,
-        message: 'Login berhasil (akun baru dibuat otomatis)!',
-        data: newUser,
+      return res.status(404).json({
+        success: false,
+        message: 'Akun tidak ditemukan. Silakan daftar terlebih dahulu.',
       });
     }
 
+    const user = result.rows[0];
+    if (user.password && user.password.length > 0 && password !== user.password) {
+      return res.status(401).json({
+        success: false,
+        message: 'Password salah!',
+      });
+    }
+
+    const { password: _, ...safeUser } = user;
     res.json({
       success: true,
       message: 'Login berhasil!',
-      data: result.rows[0],
+      data: safeUser,
     });
   } catch (err) {
     console.error('Login error:', err);
+    res.status(500).json({ success: false, message: 'Terjadi kesalahan server: ' + err.message });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { email, newPassword } = req.body;
+    if (!email || !newPassword || newPassword.trim().length < 6) {
+      return res.status(400).json({ success: false, message: 'Email dan password baru minimal 6 karakter wajib diisi!' });
+    }
+    const result = await db.query(
+      'UPDATE users SET password = $1, updated_at = CURRENT_TIMESTAMP WHERE email = $2 RETURNING id, email;',
+      [newPassword.trim(), email.trim().toLowerCase()]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Email tidak ditemukan.' });
+    }
+    res.json({ success: true, message: 'Password berhasil diperbarui!' });
+  } catch (err) {
+    console.error('Reset password error:', err);
     res.status(500).json({ success: false, message: 'Terjadi kesalahan server: ' + err.message });
   }
 });

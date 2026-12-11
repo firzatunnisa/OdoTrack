@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:odotrack/theme/app_colors.dart';
 import 'login_page.dart';
 import 'widgets/odotrack_logo.dart';
 
@@ -8,7 +9,7 @@ class LandingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEDE9F6),
+      backgroundColor: AppColors.primaryLight,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

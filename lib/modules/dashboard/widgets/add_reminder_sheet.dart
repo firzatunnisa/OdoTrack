@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/reminder_model.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
@@ -67,6 +68,18 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
   }
 
   void _submit() {
+    final vehicles = AppDataStore.instance.vehicles;
+    if (vehicles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tambahkan kendaraan terlebih dahulu sebelum membuat pengingat.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (_selectedCategory == 'tax' && _selectedDate == null) {
       setState(() {
         _dateError = 'Tanggal jatuh tempo wajib dipilih!';
@@ -79,9 +92,9 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
       final desc = _descController.text.trim();
       final km = int.tryParse(_kmController.text.replaceAll(RegExp(r'[^0-9]'), ''));
 
-      final vehicle = AppDataStore.instance.vehicles.firstWhere(
+      final vehicle = vehicles.firstWhere(
         (v) => v.id == _selectedVehicleId,
-        orElse: () => AppDataStore.instance.activeVehicle ?? AppDataStore.instance.vehicles.first,
+        orElse: () => AppDataStore.instance.activeVehicle ?? vehicles.first,
       );
 
       final currentKm = vehicle.odometer;
@@ -240,6 +253,7 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
                 TextFormField(
                   controller: _kmController,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: 'Target Kilometer (KM)',
                     hintText: 'Contoh: 15000',
@@ -251,8 +265,18 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
                     if (val == null || val.trim().isEmpty) {
                       return 'Target kilometer wajib diisi';
                     }
-                    if (int.tryParse(val.replaceAll(RegExp(r'[^0-9]'), '')) == null) {
+                    final parsed = int.tryParse(val.replaceAll(RegExp(r'[^0-9]'), ''));
+                    if (parsed == null) {
                       return 'Masukkan angka kilometer valid';
+                    }
+                    final selectedVehicle = vehicles.isNotEmpty
+                        ? vehicles.firstWhere(
+                            (v) => v.id == _selectedVehicleId,
+                            orElse: () => AppDataStore.instance.activeVehicle ?? vehicles.first,
+                          )
+                        : null;
+                    if (selectedVehicle != null && parsed <= selectedVehicle.odometer) {
+                      return 'Target KM harus lebih besar dari odometer (${Formatters.number(selectedVehicle.odometer)} km)';
                     }
                     return null;
                   },

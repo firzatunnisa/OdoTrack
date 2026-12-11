@@ -314,6 +314,16 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
   }
 
   void _showAddSheet() {
+    if (AppDataStore.instance.vehicles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tambahkan kendaraan terlebih dahulu di tab Kendaraan sebelum membuat pengingat.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -341,7 +351,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
         final warningCount = reminders.where((r) => r.status == 'warning' && r.isEnabled).length;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.primaryLight,
           appBar: AppBar(
             title: const Text(
               'Jadwal & Pengingat',

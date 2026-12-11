@@ -36,6 +36,7 @@ class AppDataStore extends ChangeNotifier {
   bool isBackendConnected = false;
 
   // User Profile
+  String userId = 'u_default';
   String userName = 'Nadila';
   String userEmail = 'nadila@gmail.com';
   String userPhone = '081234567890';
@@ -58,6 +59,9 @@ class AppDataStore extends ChangeNotifier {
   final List<Vehicle> _vehicles = [];
   final List<ServiceRecord> _services = [];
   final List<ReminderModel> _reminders = [];
+  final List<Map<String, dynamic>> _pendingSync = [];
+
+  int get pendingSyncCount => _pendingSync.length;
 
   List<Vehicle> get vehicles => List.unmodifiable(_vehicles);
   List<ServiceRecord> get services => List.unmodifiable(_services);
@@ -203,6 +207,7 @@ class AppDataStore extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('odotrack_isLoggedIn', isLoggedIn);
+      await prefs.setString('odotrack_userId', userId);
       await prefs.setString('odotrack_userName', userName);
       await prefs.setString('odotrack_userEmail', userEmail);
       await prefs.setString('odotrack_userPhone', userPhone);
@@ -227,6 +232,8 @@ class AppDataStore extends ChangeNotifier {
 
       final remindersJson = jsonEncode(_reminders.map((r) => r.toMap()).toList());
       await prefs.setString('odotrack_reminders', remindersJson);
+
+      await prefs.setString('odotrack_pendingSync', jsonEncode(_pendingSync));
     } catch (e) {
       debugPrint('[AppDataStore] Save to preferences error: $e');
     }
@@ -236,6 +243,7 @@ class AppDataStore extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       isLoggedIn = prefs.getBool('odotrack_isLoggedIn') ?? false;
+      userId = prefs.getString('odotrack_userId') ?? userId;
       if (prefs.containsKey('odotrack_userName')) {
         final savedName = prefs.getString('odotrack_userName');
         userName = (savedName == null || savedName == 'Sheva') ? 'Nadila' : savedName;
@@ -274,6 +282,13 @@ class AppDataStore extends ChangeNotifier {
           _reminders.addAll(list.map((m) => ReminderModel.fromMap(m)));
         }
 
+        final pendingStr = prefs.getString('odotrack_pendingSync');
+        if (pendingStr != null && pendingStr.isNotEmpty) {
+          final List list = jsonDecode(pendingStr);
+          _pendingSync.clear();
+          _pendingSync.addAll(list.map((m) => Map<String, dynamic>.from(m as Map)));
+        }
+
         notifyListeners();
       }
     } catch (e) {
@@ -281,7 +296,106 @@ class AppDataStore extends ChangeNotifier {
     }
   }
 
-  // --- POSTGRESQL BACKEND SYNCHRONIZATION ---
+  // --- POSTGRESQL BACKEND SYNCHRONIZATION (TWO-WAY OFFLINE-FIRST) ---
+
+  void _enqueueSync(String action, Map<String, dynamic> payload) {
+    _pendingSync.add({
+      'action': action,
+      'payload': payload,
+      'queuedAt': DateTime.now().toIso8601String(),
+    });
+    _saveToPreferences();
+  }
+
+  Future<void> _syncOrQueue(
+    Future<bool> Function() remoteCall,
+    String action,
+    Map<String, dynamic> payload,
+  ) async {
+    final ok = await remoteCall();
+    if (!ok) {
+      isBackendConnected = false;
+      _enqueueSync(action, payload);
+      notifyListeners();
+    } else if (!isBackendConnected) {
+      isBackendConnected = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _flushPendingSync() async {
+    if (_pendingSync.isEmpty) return;
+    final remaining = <Map<String, dynamic>>[];
+    for (final item in List<Map<String, dynamic>>.from(_pendingSync)) {
+      final action = item['action']?.toString() ?? '';
+      final payload = Map<String, dynamic>.from((item['payload'] as Map?) ?? {});
+      bool ok = false;
+      try {
+        switch (action) {
+          case 'saveVehicle':
+            ok = await ApiService.instance.saveVehicle(
+              Vehicle.fromMap(Map<String, dynamic>.from(payload['vehicle'] as Map)),
+              userId: payload['userId']?.toString() ?? userId,
+            );
+            break;
+          case 'deleteVehicle':
+            ok = await ApiService.instance.deleteVehicle(payload['id'].toString());
+            break;
+          case 'saveService':
+            ok = await ApiService.instance.saveService(
+              ServiceRecord.fromMap(Map<String, dynamic>.from(payload['service'] as Map)),
+            );
+            break;
+          case 'deleteService':
+            ok = await ApiService.instance.deleteService(payload['id'].toString());
+            break;
+          case 'saveReminder':
+            ok = await ApiService.instance.saveReminder(
+              ReminderModel.fromMap(Map<String, dynamic>.from(payload['reminder'] as Map)),
+            );
+            break;
+          case 'deleteReminder':
+            ok = await ApiService.instance.deleteReminder(payload['id'].toString());
+            break;
+          case 'toggleReminder':
+            ok = await ApiService.instance.toggleReminder(
+              payload['id'].toString(),
+              payload['enabled'] == true,
+            );
+            break;
+          case 'updateProfile':
+            ok = await ApiService.instance.updateProfile(
+              payload['name'].toString(),
+              payload['role'].toString(),
+              userId: payload['userId']?.toString() ?? userId,
+            );
+            break;
+          case 'updateSettings':
+            ok = await ApiService.instance.updateSettings(
+              userId: payload['userId']?.toString() ?? userId,
+              service: payload['service'] == true,
+              tax: payload['tax'] == true,
+              h7: payload['h7'] == true,
+              h30: payload['h30'] == true,
+              h1: payload['h1'] == true,
+              sound: payload['sound'] == true,
+            );
+            break;
+          default:
+            ok = true;
+        }
+      } catch (_) {
+        ok = false;
+      }
+      if (!ok) {
+        remaining.add(item);
+      }
+    }
+    _pendingSync
+      ..clear()
+      ..addAll(remaining);
+    await _saveToPreferences();
+  }
 
   Future<void> _syncWithBackend() async {
     try {
@@ -289,29 +403,32 @@ class AppDataStore extends ChangeNotifier {
       isBackendConnected = online;
 
       if (online) {
-        // Tarik data kendaraan dari PostgreSQL
-        final remoteVehicles = await ApiService.instance.fetchVehicles();
+        // 1. Kirim perubahan lokal yang tertunda saat offline ke PostgreSQL terlebih dahulu
+        await _flushPendingSync();
+
+        // 2. Tarik data terbaru dari PostgreSQL sesuai userId aktif
+        final remoteVehicles = await ApiService.instance.fetchVehicles(userId: userId);
         if (remoteVehicles != null && remoteVehicles.isNotEmpty) {
           _vehicles.clear();
           _vehicles.addAll(remoteVehicles);
         }
 
-        // Tarik data servis dari PostgreSQL
-        final remoteServices = await ApiService.instance.fetchServices();
+        // Tarik data servis dari PostgreSQL sesuai userId aktif
+        final remoteServices = await ApiService.instance.fetchServices(userId: userId);
         if (remoteServices != null && remoteServices.isNotEmpty) {
           _services.clear();
           _services.addAll(remoteServices);
         }
 
-        // Tarik data pengingat dari PostgreSQL
-        final remoteReminders = await ApiService.instance.fetchReminders();
+        // Tarik data pengingat dari PostgreSQL sesuai userId aktif
+        final remoteReminders = await ApiService.instance.fetchReminders(userId: userId);
         if (remoteReminders != null && remoteReminders.isNotEmpty) {
           _reminders.clear();
           _reminders.addAll(remoteReminders);
         }
 
         // Tarik profil pengguna dari PostgreSQL
-        final profileData = await ApiService.instance.fetchProfile();
+        final profileData = await ApiService.instance.fetchProfile(userId: userId);
         if (profileData != null && profileData['profile'] != null) {
           final p = profileData['profile'];
           if (p['name'] != null && p['name'].toString().trim().isNotEmpty) {
@@ -345,6 +462,7 @@ class AppDataStore extends ChangeNotifier {
     String phone = '',
     String password = '',
   }) {
+    userId = 'u_${DateTime.now().millisecondsSinceEpoch}';
     userName = name.trim();
     userEmail = email.trim();
     userPhone = phone.trim();
@@ -353,11 +471,22 @@ class AppDataStore extends ChangeNotifier {
     }
     userRole = 'Pemilik Kendaraan Pribadi';
     isLoggedIn = true;
+    _vehicles.clear();
+    _services.clear();
+    _reminders.clear();
+    _pendingSync.clear();
+    _activeVehicleId = '';
     _saveToPreferences();
     notifyListeners();
 
     // Sync to PostgreSQL backend
-    ApiService.instance.register(name: name, email: email, phone: phone);
+    ApiService.instance.register(
+      userId: userId,
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+    );
   }
 
   bool verifyEmail(String inputEmail) {
@@ -370,15 +499,39 @@ class AppDataStore extends ChangeNotifier {
     return input == registered || input == 'nadila@gmail.com';
   }
 
-  bool verifyPassword(String inputPassword) {
-    if (userPassword.isEmpty) return true;
-    return inputPassword.trim() == userPassword || inputPassword.trim() == '123456';
+  bool verifyPassword(String inputPassword, {String? email}) {
+    final entered = inputPassword.trim();
+    if (entered.isEmpty) return false;
+    final targetEmail = (email ?? userEmail).trim().toLowerCase();
+    if (targetEmail == 'nadila@gmail.com' && userEmail.trim().toLowerCase() != 'nadila@gmail.com') {
+      return entered == '123456';
+    }
+    if (userPassword.isEmpty) return false;
+    return entered == userPassword;
   }
 
-  void loginUser(String identifier) {
+  bool resetPassword(String email, String newPassword) {
+    if (!verifyEmail(email)) return false;
+    final trimmedPass = newPassword.trim();
+    if (trimmedPass.length < 6) return false;
+    userPassword = trimmedPass;
+    _saveToPreferences();
+    notifyListeners();
+    ApiService.instance.resetPassword(email: email.trim(), newPassword: trimmedPass);
+    return true;
+  }
+
+  void loginUser(String identifier, {String password = ''}) {
     final trimmed = identifier.trim();
     if (trimmed.isNotEmpty) {
-      if (trimmed.contains('@')) {
+      if (trimmed.toLowerCase() == 'nadila@gmail.com' &&
+          userEmail.trim().toLowerCase() != 'nadila@gmail.com') {
+        userId = 'u_default';
+        userName = 'Nadila';
+        userEmail = 'nadila@gmail.com';
+        userPassword = '123456';
+        _initDefaultData();
+      } else if (trimmed.contains('@')) {
         userEmail = trimmed;
         final prefix = trimmed.split('@').first;
         if (prefix.isNotEmpty && (userName.isEmpty || userName == 'Sheva')) {
@@ -392,7 +545,7 @@ class AppDataStore extends ChangeNotifier {
       notifyListeners();
 
       // Sync to PostgreSQL backend
-      ApiService.instance.login(identifier);
+      ApiService.instance.login(identifier, password: password);
     }
   }
 
@@ -408,8 +561,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Sync to PostgreSQL backend
-    ApiService.instance.updateProfile(name, role);
+    // Sync to PostgreSQL backend (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.updateProfile(name, role, userId: userId),
+      'updateProfile',
+      {'userId': userId, 'name': name, 'role': role},
+    );
   }
 
   void updateNotificationSettings({
@@ -430,14 +587,27 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Sync to PostgreSQL backend
-    ApiService.instance.updateSettings(
-      service: notifService,
-      tax: notifTax,
-      h7: notifH7,
-      h30: notifH30,
-      h1: notifH1,
-      sound: soundEnabled,
+    // Sync to PostgreSQL backend (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.updateSettings(
+        userId: userId,
+        service: notifService,
+        tax: notifTax,
+        h7: notifH7,
+        h30: notifH30,
+        h1: notifH1,
+        sound: soundEnabled,
+      ),
+      'updateSettings',
+      {
+        'userId': userId,
+        'service': notifService,
+        'tax': notifTax,
+        'h7': notifH7,
+        'h30': notifH30,
+        'h1': notifH1,
+        'sound': soundEnabled,
+      },
     );
   }
 
@@ -553,8 +723,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL
-    ApiService.instance.saveVehicle(vehicle);
+    // Async sync to PostgreSQL (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.saveVehicle(vehicle, userId: userId),
+      'saveVehicle',
+      {'vehicle': vehicle.toMap(), 'userId': userId},
+    );
   }
 
   void updateVehicle(Vehicle vehicle) {
@@ -572,8 +746,12 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL
-      ApiService.instance.saveVehicle(vehicle);
+      // Async sync to PostgreSQL (or queue if offline)
+      _syncOrQueue(
+        () => ApiService.instance.saveVehicle(vehicle, userId: userId),
+        'saveVehicle',
+        {'vehicle': vehicle.toMap(), 'userId': userId},
+      );
     }
   }
 
@@ -587,8 +765,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL
-    ApiService.instance.deleteVehicle(id);
+    // Async sync to PostgreSQL (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.deleteVehicle(id),
+      'deleteVehicle',
+      {'id': id},
+    );
   }
 
   void updateOdometer(String vehicleId, int newKm) {
@@ -623,8 +805,12 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL
-      ApiService.instance.saveVehicle(updated);
+      // Async sync to PostgreSQL (or queue if offline)
+      _syncOrQueue(
+        () => ApiService.instance.saveVehicle(updated, userId: userId),
+        'saveVehicle',
+        {'vehicle': updated.toMap(), 'userId': userId},
+      );
     }
   }
 
@@ -650,8 +836,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL
-    ApiService.instance.saveService(record);
+    // Async sync to PostgreSQL (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.saveService(record),
+      'saveService',
+      {'service': record.toMap()},
+    );
   }
 
   void updateService(ServiceRecord record) {
@@ -661,8 +851,12 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL
-      ApiService.instance.saveService(record);
+      // Async sync to PostgreSQL (or queue if offline)
+      _syncOrQueue(
+        () => ApiService.instance.saveService(record),
+        'saveService',
+        {'service': record.toMap()},
+      );
     }
   }
 
@@ -671,8 +865,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL
-    ApiService.instance.deleteService(id);
+    // Async sync to PostgreSQL (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.deleteService(id),
+      'deleteService',
+      {'id': id},
+    );
   }
 
   // --- REMINDER ACTIONS ---
@@ -686,8 +884,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL
-    ApiService.instance.saveReminder(reminder);
+    // Async sync to PostgreSQL (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.saveReminder(reminder),
+      'saveReminder',
+      {'reminder': reminder.toMap()},
+    );
   }
 
   void updateReminder(ReminderModel reminder) {
@@ -697,8 +899,12 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL
-      ApiService.instance.saveReminder(reminder);
+      // Async sync to PostgreSQL (or queue if offline)
+      _syncOrQueue(
+        () => ApiService.instance.saveReminder(reminder),
+        'saveReminder',
+        {'reminder': reminder.toMap()},
+      );
     }
   }
 
@@ -707,8 +913,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL
-    ApiService.instance.deleteReminder(id);
+    // Async sync to PostgreSQL (or queue if offline)
+    _syncOrQueue(
+      () => ApiService.instance.deleteReminder(id),
+      'deleteReminder',
+      {'id': id},
+    );
   }
 
   void toggleReminder(String id, bool enabled) {
@@ -718,8 +928,12 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL
-      ApiService.instance.toggleReminder(id, enabled);
+      // Async sync to PostgreSQL (or queue if offline)
+      _syncOrQueue(
+        () => ApiService.instance.toggleReminder(id, enabled),
+        'toggleReminder',
+        {'id': id, 'enabled': enabled},
+      );
     }
   }
 
@@ -742,8 +956,13 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL
-      ApiService.instance.saveReminder(_reminders[idx]);
+      // Async sync to PostgreSQL (or queue if offline)
+      final updatedReminder = _reminders[idx];
+      _syncOrQueue(
+        () => ApiService.instance.saveReminder(updatedReminder),
+        'saveReminder',
+        {'reminder': updatedReminder.toMap()},
+      );
     }
   }
 

@@ -110,21 +110,29 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             onPressed: () {
-              if (nameController.text.trim().isNotEmpty) {
-                final name = nameController.text.trim();
-                final role = roleController.text.trim().isNotEmpty
-                    ? roleController.text.trim()
-                    : 'Pemilik Kendaraan Pribadi';
-                store.updateProfile(name, role);
-                Navigator.pop(ctx);
+              final name = nameController.text.trim();
+              if (name.length < 2 || !RegExp(r"^[a-zA-Z\s.'-]+$").hasMatch(name)) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Profil berhasil diperbarui dan tersinkronisasi!'),
-                    backgroundColor: AppColors.success,
+                    content: Text('Nama lengkap minimal 2 huruf dan hanya boleh berisi huruf.'),
+                    backgroundColor: AppColors.error,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
+                return;
               }
+              final role = roleController.text.trim().isNotEmpty
+                  ? roleController.text.trim()
+                  : 'Pemilik Kendaraan Pribadi';
+              store.updateProfile(name, role);
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Profil berhasil diperbarui dan tersinkronisasi!'),
+                  backgroundColor: AppColors.success,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
             },
             child: const Text('Simpan'),
           ),
@@ -335,7 +343,7 @@ class _ProfilePageState extends State<ProfilePage> {
         final store = AppDataStore.instance;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: AppColors.primaryLight,
           body: Column(
             children: [
               // ─── Header & Profile Card Stack ─────────────────────────

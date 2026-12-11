@@ -9,6 +9,9 @@ const vehicleRoutes = require('./routes/vehicles');
 const serviceRoutes = require('./routes/services');
 const reminderRoutes = require('./routes/reminders');
 const profileRoutes = require('./routes/profile');
+const notificationRoutes = require('./routes/notifications');
+const { UPLOADS_DIR, ensureUploadsDir } = require('./utils/imageStorage');
+const notificationScheduler = require('./services/notificationScheduler');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -59,11 +62,14 @@ app.get(['/api/health', '/api/healt'], async (req, res) => {
 });
 
 // Mount API Routes
+ensureUploadsDir();
+app.use('/uploads', express.static(UPLOADS_DIR));
 app.use('/api/auth', authRoutes);
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/reminders', reminderRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Optional visual docs route if needed
 app.use('/docs', express.static(path.join(__dirname, 'public')));
@@ -95,6 +101,7 @@ app.listen(PORT, async () => {
 
   try {
     await db.initTables();
+    notificationScheduler.start();
   } catch (err) {
     console.warn('[PostgreSQL] Peringatan koneksi database:', err.message);
   }

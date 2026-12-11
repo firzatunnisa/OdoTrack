@@ -419,7 +419,11 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                     inputFormatters: [_CapitalizeWordsFormatter()],
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) return 'Merk wajib diisi';
-                      if (value.trim().length < 2) return 'Merk minimal 2 karakter';
+                      final trimmed = value.trim();
+                      if (trimmed.length < 2) return 'Merk minimal 2 karakter';
+                      if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(trimmed)) {
+                        return 'Merk hanya boleh berisi huruf';
+                      }
                       return null;
                     },
                   ),
@@ -434,7 +438,11 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                     inputFormatters: [_CapitalizeWordsFormatter()],
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) return 'Tipe wajib diisi';
-                      if (value.trim().length < 2) return 'Tipe minimal 2 karakter';
+                      final trimmed = value.trim();
+                      if (trimmed.length < 2) return 'Tipe minimal 2 karakter';
+                      if (!RegExp(r'^(?=.*[a-zA-Z])[a-zA-Z0-9\s\-./]+$').hasMatch(trimmed)) {
+                        return 'Tipe harus mengandung huruf dan tidak memakai simbol aneh';
+                      }
                       return null;
                     },
                   ),
