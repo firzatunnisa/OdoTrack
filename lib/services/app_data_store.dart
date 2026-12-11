@@ -408,11 +408,13 @@ class AppDataStore extends ChangeNotifier {
       final online = await ApiService.instance.checkHealth();
       isBackendConnected = online;
 
-      if (online) {
+      // Data hanya bisa ditarik setelah login, karena semua endpoint butuh JWT.
+      if (online && isLoggedIn) {
         // 0. Pastikan JWT token tersedia bila user sedang login
-        if (isLoggedIn && (ApiService.instance.authToken == null || ApiService.instance.authToken!.isEmpty)) {
-          final loginData = await ApiService.instance.login(userEmail, password: userPassword);
-          if (loginData == null) {
+        if (!_hasAuthToken) {
+          final loginResult = await ApiService.instance.login(userEmail, password: userPassword);
+          if (!loginResult.isSuccess && !loginResult.isOffline) {
+            // Akun dibuat saat offline dan belum ada di server: daftarkan sekarang.
             await ApiService.instance.register(
               userId: userId,
               name: userName,
@@ -423,6 +425,7 @@ class AppDataStore extends ChangeNotifier {
           }
           await _saveToPreferences();
         }
+        if (!_hasAuthToken) return;
 
         // 1. Kirim perubahan lokal yang tertunda saat offline ke PostgreSQL terlebih dahulu
         await _flushPendingSync();
@@ -473,6 +476,95 @@ class AppDataStore extends ChangeNotifier {
 
   Future<void> refreshFromBackend() async {
     await _syncWithBackend();
+  }
+
+  bool get _hasAuthToken {
+    final token = ApiService.instance.authToken;
+    return token != null && token.isNotEmpty;
+  }
+
+  /// Menerapkan data akun yang dikembalikan server setelah login/register.
+  /// Bila akunnya berbeda dari akun yang tersimpan di perangkat, data lokal
+  /// akun sebelumnya dibersihkan agar tidak tercampur atau ikut tersinkron.
+  void _applyRemoteUser(Map<String, dynamic> user, String password) {
+    final remoteId = user['id']?.toString() ?? '';
+    if (remoteId.isNotEmpty && remoteId != userId) {
+      _vehicles.clear();
+      _services.clear();
+      _reminders.clear();
+      _pendingSync.clear();
+      _activeVehicleId = '';
+      userId = remoteId;
+    }
+    String? field(String key) {
+      final value = user[key]?.toString().trim();
+      return (value == null || value.isEmpty) ? null : value;
+    }
+
+    userName = field('name') ?? userName;
+    userEmail = field('email') ?? userEmail;
+    userPhone = field('phone') ?? userPhone;
+    userRole = field('role') ?? userRole;
+    userPassword = password.trim();
+    isLoggedIn = true;
+    isBackendConnected = true;
+  }
+
+  /// Login lewat backend PostgreSQL. Bila server tidak bisa dihubungi,
+  /// akun yang tersimpan di perangkat dipakai sebagai cadangan (offline).
+  /// Mengembalikan pesan error, atau null bila login berhasil.
+  Future<String?> login(String identifier, String password) async {
+    final trimmed = identifier.trim();
+    if (await ApiService.instance.checkHealth()) {
+      final result = await ApiService.instance.login(trimmed, password: password);
+      if (result.isSuccess) {
+        _applyRemoteUser(result.user!, password);
+        await _saveToPreferences();
+        notifyListeners();
+        await _syncWithBackend();
+        return null;
+      }
+      if (!result.isOffline) return result.errorMessage;
+    }
+
+    // Server tidak aktif: cocokkan dengan akun yang tersimpan di perangkat.
+    if (!verifyEmail(trimmed)) {
+      return 'Server tidak dapat dihubungi dan email "$trimmed" belum pernah login di perangkat ini.';
+    }
+    if (!verifyPassword(password, email: trimmed)) {
+      return 'Password salah! Silakan periksa kembali password Anda.';
+    }
+    loginUser(trimmed, password: password);
+    return null;
+  }
+
+  /// Registrasi lewat backend PostgreSQL. Bila server tidak bisa dihubungi,
+  /// akun dibuat di perangkat dan didaftarkan ke server saat sinkronisasi berikutnya.
+  /// Mengembalikan pesan error, atau null bila registrasi berhasil.
+  Future<String?> register({
+    required String name,
+    required String email,
+    String phone = '',
+    String password = '',
+  }) async {
+    if (await ApiService.instance.checkHealth()) {
+      final result = await ApiService.instance.register(
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password: password,
+      );
+      if (result.isSuccess) {
+        _applyRemoteUser(result.user!, password);
+        await _saveToPreferences();
+        notifyListeners();
+        return null;
+      }
+      if (!result.isOffline) return result.errorMessage;
+    }
+
+    registerUser(name: name, email: email, phone: phone, password: password);
+    return null;
   }
 
   // --- USER PROFILE & AUTH SYNC ---
