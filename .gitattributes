@@ -7,3 +7,7 @@ linux/** linguist-vendored
 macos/** linguist-vendored
 *.cmake linguist-documentation
 CMakeLists.txt linguist-documentation
+
+# Backend Node.js dan dokumentasi tidak dihitung sebagai bahasa aplikasi
+backend/** linguist-vendored
+*.html linguist-documentation
