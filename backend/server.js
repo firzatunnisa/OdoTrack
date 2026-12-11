@@ -1,15 +1,18 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const db = require('./db');
-const authRoutes = require('./routes/auth');
-const vehicleRoutes = require('./routes/vehicles');
-const serviceRoutes = require('./routes/services');
-const reminderRoutes = require('./routes/reminders');
-const profileRoutes = require('./routes/profile');
-const notificationRoutes = require('./routes/notifications');
+const authRoutes = require('./modules/auth/auth.routes');
+const vehicleRoutes = require('./modules/vehicles/vehicles.routes');
+const serviceRoutes = require('./modules/services/services.routes');
+const reminderRoutes = require('./modules/reminders/reminders.routes');
+const profileRoutes = require('./modules/profile/profile.routes');
+const notificationRoutes = require('./modules/notifications/notifications.routes');
+const locationRoutes = require('./modules/locations/locations.routes');
 const { UPLOADS_DIR, ensureUploadsDir } = require('./utils/imageStorage');
 const notificationScheduler = require('./services/notificationScheduler');
 
@@ -17,6 +20,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middlewares
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
@@ -70,6 +75,7 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/reminders', reminderRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/locations', locationRoutes);
 
 // Optional visual docs route if needed
 app.use('/docs', express.static(path.join(__dirname, 'public')));

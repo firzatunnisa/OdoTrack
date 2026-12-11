@@ -54,3 +54,5 @@ app.*.map.json
 # Backend Node.js
 backend/node_modules/
 backend/uploads/
+backend/.env
+backend/serviceAccountKey.json

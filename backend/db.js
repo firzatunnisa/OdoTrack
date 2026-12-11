@@ -91,6 +91,29 @@ async function initTables() {
       );
 
       ALTER TABLE users ADD COLUMN IF NOT EXISTS fcm_token TEXT;
+
+      CREATE TABLE IF NOT EXISTS locations (
+          id VARCHAR(50) PRIMARY KEY,
+          name VARCHAR(150) NOT NULL,
+          category VARCHAR(20) NOT NULL,
+          address TEXT NOT NULL,
+          open_hours VARCHAR(100) DEFAULT '',
+          phone VARCHAR(50) DEFAULT '',
+          rating NUMERIC(2,1) DEFAULT 4.5,
+          latitude DOUBLE PRECISION NOT NULL,
+          longitude DOUBLE PRECISION NOT NULL
+      );
+    `);
+
+    // Seed lokasi bengkel & Samsat di area Padang
+    await client.query(`
+      INSERT INTO locations (id, name, category, address, open_hours, phone, rating, latitude, longitude) VALUES
+        ('l1', 'AHASS Astra Motor - Padang', 'bengkel', 'Jl. Khatib Sulaiman No. 12, Padang', 'Buka • Tutup 17.00', '(0751) 7051234', 4.8, -0.9228, 100.3607),
+        ('l2', 'Kantor Samsat Padang (Induk)', 'samsat', 'Jl. Asahan No. 2, Rimbo Kaluang, Padang', 'Buka • Tutup 15.00', '(0751) 7059988', 4.5, -0.9278, 100.3547),
+        ('l3', 'Yamaha Tjahaja Baru Motor', 'bengkel', 'Jl. Damar No. 45, Padang Barat', 'Buka • Tutup 17.00', '(0751) 32188', 4.7, -0.9465, 100.3585),
+        ('l4', 'Samsat Keliling (Plaza Andalas)', 'samsat', 'Pelataran Parkir Plaza Andalas, Padang', 'Buka • Tutup 14.00 (Khusus PKB Tahunan)', '0812-3456-7890', 4.6, -0.9533, 100.3596),
+        ('l5', 'Bengkel Motor Berkah Jaya (Umum)', 'bengkel', 'Jl. Prof. Dr. Hamka No. 88, Padang', 'Buka • Tutup 20.00', '0852-1122-3344', 4.6, -0.8967, 100.3502)
+      ON CONFLICT (id) DO NOTHING;
     `);
 
     // Pastikan user demo 'u_default' ada

@@ -234,6 +234,11 @@ class AppDataStore extends ChangeNotifier {
       await prefs.setString('odotrack_reminders', remindersJson);
 
       await prefs.setString('odotrack_pendingSync', jsonEncode(_pendingSync));
+      if (ApiService.instance.authToken != null) {
+        await prefs.setString('odotrack_authToken', ApiService.instance.authToken!);
+      } else {
+        await prefs.remove('odotrack_authToken');
+      }
     } catch (e) {
       debugPrint('[AppDataStore] Save to preferences error: $e');
     }
@@ -244,6 +249,7 @@ class AppDataStore extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       isLoggedIn = prefs.getBool('odotrack_isLoggedIn') ?? false;
       userId = prefs.getString('odotrack_userId') ?? userId;
+      ApiService.instance.authToken = prefs.getString('odotrack_authToken');
       if (prefs.containsKey('odotrack_userName')) {
         final savedName = prefs.getString('odotrack_userName');
         userName = (savedName == null || savedName == 'Sheva') ? 'Nadila' : savedName;
@@ -403,6 +409,21 @@ class AppDataStore extends ChangeNotifier {
       isBackendConnected = online;
 
       if (online) {
+        // 0. Pastikan JWT token tersedia bila user sedang login
+        if (isLoggedIn && (ApiService.instance.authToken == null || ApiService.instance.authToken!.isEmpty)) {
+          final loginData = await ApiService.instance.login(userEmail, password: userPassword);
+          if (loginData == null) {
+            await ApiService.instance.register(
+              userId: userId,
+              name: userName,
+              email: userEmail,
+              phone: userPhone,
+              password: userPassword,
+            );
+          }
+          await _saveToPreferences();
+        }
+
         // 1. Kirim perubahan lokal yang tertunda saat offline ke PostgreSQL terlebih dahulu
         await _flushPendingSync();
 
@@ -479,14 +500,16 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Sync to PostgreSQL backend
-    ApiService.instance.register(
-      userId: userId,
-      name: name,
-      email: email,
-      phone: phone,
-      password: password,
-    );
+    // Sync to PostgreSQL backend & persist returned JWT
+    ApiService.instance
+        .register(
+          userId: userId,
+          name: name,
+          email: email,
+          phone: phone,
+          password: password,
+        )
+        .then((_) => _saveToPreferences());
   }
 
   bool verifyEmail(String inputEmail) {
@@ -544,13 +567,14 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Sync to PostgreSQL backend
-      ApiService.instance.login(identifier, password: password);
+      // Sync to PostgreSQL backend & persist returned JWT
+      ApiService.instance.login(identifier, password: password).then((_) => _saveToPreferences());
     }
   }
 
   void logoutUser() {
     isLoggedIn = false;
+    ApiService.instance.authToken = null;
     _saveToPreferences();
     notifyListeners();
   }

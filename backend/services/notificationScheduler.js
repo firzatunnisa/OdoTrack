@@ -1,8 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const cron = require('node-cron');
+const firebaseAdmin = require('firebase-admin');
 const db = require('../db');
 
-let firebaseAdmin = null;
 let firebaseReady = false;
 
 function initFirebaseAdminIfAvailable() {
@@ -12,7 +13,6 @@ function initFirebaseAdminIfAvailable() {
     return false;
   }
   try {
-    firebaseAdmin = require('firebase-admin');
     if (firebaseAdmin.apps.length === 0) {
       const serviceAccount = require(keyPath);
       firebaseAdmin.initializeApp({
@@ -133,11 +133,11 @@ async function dispatchDueNotifications(userId = null) {
   };
 }
 
-let timer = null;
-function start(intervalMs = 6 * 60 * 60 * 1000) {
-  if (timer) return;
+let cronTask = null;
+function start(cronExpression = '0 */6 * * *') {
+  if (cronTask) return;
   initFirebaseAdminIfAvailable();
-  timer = setInterval(async () => {
+  cronTask = cron.schedule(cronExpression, async () => {
     try {
       const result = await dispatchDueNotifications();
       if (result.checkedCount > 0) {
@@ -148,7 +148,7 @@ function start(intervalMs = 6 * 60 * 60 * 1000) {
     } catch (err) {
       console.warn('[NotificationScheduler] Error saat pengecekan berkala:', err.message);
     }
-  }, intervalMs);
+  });
 }
 
 module.exports = {

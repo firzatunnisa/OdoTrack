@@ -20,12 +20,14 @@ class ApiService {
   }
 
   String baseUrl = defaultBaseUrl;
+  String? authToken;
   String get serverOrigin => baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
   final Duration timeoutDuration = const Duration(seconds: 4);
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
+        if (authToken != null && authToken!.isNotEmpty) 'Authorization': 'Bearer $authToken',
       };
 
   /// Memeriksa apakah backend PostgreSQL aktif (otomatis deteksi USB ADB reverse, Wi-Fi LAN, atau Emulator)
@@ -74,7 +76,11 @@ class ApiService {
           )
           .timeout(timeoutDuration);
       if (res.statusCode == 200 || res.statusCode == 201) {
-        return jsonDecode(res.body)['data'];
+        final decoded = jsonDecode(res.body);
+        if (decoded['token'] != null) {
+          authToken = decoded['token'].toString();
+        }
+        return decoded['data'];
       }
     } catch (e) {
       debugPrint('[ApiService] register error: $e');
@@ -95,7 +101,11 @@ class ApiService {
           )
           .timeout(timeoutDuration);
       if (res.statusCode == 200) {
-        return jsonDecode(res.body)['data'];
+        final decoded = jsonDecode(res.body);
+        if (decoded['token'] != null) {
+          authToken = decoded['token'].toString();
+        }
+        return decoded['data'];
       }
     } catch (e) {
       debugPrint('[ApiService] login error: $e');
@@ -342,7 +352,11 @@ class ApiService {
           .get(Uri.parse('$baseUrl/profile?userId=${Uri.encodeComponent(userId)}'), headers: _headers)
           .timeout(timeoutDuration);
       if (res.statusCode == 200) {
-        return jsonDecode(res.body)['data'];
+        final decoded = jsonDecode(res.body);
+        if (decoded['token'] != null) {
+          authToken = decoded['token'].toString();
+        }
+        return decoded['data'];
       }
     } catch (e) {
       debugPrint('[ApiService] fetchProfile error: $e');
@@ -396,6 +410,28 @@ class ApiService {
       debugPrint('[ApiService] updateSettings error: $e');
       return false;
     }
+  }
+
+  Future<List<Map<String, dynamic>>?> fetchLocations({
+    required double lat,
+    required double lng,
+    String category = 'all',
+  }) async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/locations?lat=$lat&lng=$lng&category=${Uri.encodeComponent(category)}'),
+            headers: _headers,
+          )
+          .timeout(timeoutDuration);
+      if (res.statusCode == 200) {
+        final List list = jsonDecode(res.body)['data'];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchLocations error: $e');
+    }
+    return null;
   }
 
   Future<bool> registerDeviceToken({

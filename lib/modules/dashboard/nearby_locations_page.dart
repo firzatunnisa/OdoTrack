@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import '../../services/api_service.dart';
 import '../../utils/map_launcher.dart';
 import '../../theme/app_colors.dart';
 
@@ -11,6 +15,8 @@ class LocationModel {
   final String openHours;
   final String phone;
   final double rating;
+  final double latitude;
+  final double longitude;
 
   const LocationModel({
     required this.id,
@@ -21,7 +27,24 @@ class LocationModel {
     required this.openHours,
     required this.phone,
     required this.rating,
+    required this.latitude,
+    required this.longitude,
   });
+
+  LocationModel copyWith({double? distanceKm}) {
+    return LocationModel(
+      id: id,
+      name: name,
+      category: category,
+      address: address,
+      distanceKm: distanceKm ?? this.distanceKm,
+      openHours: openHours,
+      phone: phone,
+      rating: rating,
+      latitude: latitude,
+      longitude: longitude,
+    );
+  }
 }
 
 class NearbyLocationsPage extends StatefulWidget {
@@ -33,18 +56,22 @@ class NearbyLocationsPage extends StatefulWidget {
 }
 
 class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
+  final MapController _mapController = MapController();
   late String _selectedFilter;
   String _searchQuery = '';
-  bool _isGpsActive = true;
-  String _currentGpsArea = 'Padang, Sumatera Barat (Akurasi ±5m)';
+  bool _isGpsActive = false;
+  LatLng _userLatLng = const LatLng(-0.9244, 100.3605); // Default Padang
+  String _currentGpsArea = 'Padang, Sumatera Barat (Default)';
 
   @override
   void initState() {
     super.initState();
     _selectedFilter = widget.initialCategory;
+    _locations = List.of(_defaultLocations);
+    _detectGpsAndLoadLocations(showFeedback: false);
   }
 
-  final List<LocationModel> _locations = const [
+  static const List<LocationModel> _defaultLocations = [
     LocationModel(
       id: 'l1',
       name: 'AHASS Astra Motor - Padang',
@@ -54,6 +81,8 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       openHours: 'Buka • Tutup 17.00',
       phone: '(0751) 7051234',
       rating: 4.8,
+      latitude: -0.9228,
+      longitude: 100.3607,
     ),
     LocationModel(
       id: 'l2',
@@ -64,6 +93,8 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       openHours: 'Buka • Tutup 15.00',
       phone: '(0751) 7059988',
       rating: 4.5,
+      latitude: -0.9278,
+      longitude: 100.3547,
     ),
     LocationModel(
       id: 'l3',
@@ -74,6 +105,8 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       openHours: 'Buka • Tutup 17.00',
       phone: '(0751) 32188',
       rating: 4.7,
+      latitude: -0.9465,
+      longitude: 100.3585,
     ),
     LocationModel(
       id: 'l4',
@@ -84,6 +117,8 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       openHours: 'Buka • Tutup 14.00 (Khusus PKB Tahunan)',
       phone: '0812-3456-7890',
       rating: 4.6,
+      latitude: -0.9533,
+      longitude: 100.3596,
     ),
     LocationModel(
       id: 'l5',
@@ -94,8 +129,12 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       openHours: 'Buka • Tutup 20.00',
       phone: '0852-1122-3344',
       rating: 4.6,
+      latitude: -0.8967,
+      longitude: 100.3502,
     ),
   ];
+
+  late List<LocationModel> _locations;
 
   List<LocationModel> get _filteredLocations {
     return _locations.where((loc) {
@@ -106,31 +145,108 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
     }).toList();
   }
 
-  /// FR-11: Deteksi / refresh GPS lokasi pengguna
-  void _refreshGpsLocation() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Menyinkronkan koordinat GPS lokasi Anda saat ini...'),
-        backgroundColor: AppColors.primary,
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(milliseconds: 1500),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (mounted) {
-        setState(() {
-          _isGpsActive = true;
-          _currentGpsArea = 'Padang, Sumatera Barat (GPS Terhubung)';
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sinyal GPS terkunci! Jarak bengkel & Samsat diperbarui.'),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+  /// FR-11: Deteksi GPS real-time via Geolocator & ambil jarak terdekat dari backend/Haversine
+  Future<void> _detectGpsAndLoadLocations({bool showFeedback = true}) async {
+    if (showFeedback && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Menyinkronkan koordinat GPS lokasi Anda saat ini...'),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(milliseconds: 1200),
+        ),
+      );
+    }
+
+    bool gpsLocked = false;
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (serviceEnabled) {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always) {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 5),
+            ),
+          );
+          _userLatLng = LatLng(pos.latitude, pos.longitude);
+          gpsLocked = true;
+        }
       }
+    } catch (_) {
+      gpsLocked = false;
+    }
+
+    // Coba ambil daftar lokasi terurut jarak dari Backend PostgreSQL
+    final remoteLocations = await ApiService.instance.fetchLocations(
+      lat: _userLatLng.latitude,
+      lng: _userLatLng.longitude,
+    );
+
+    List<LocationModel> updatedList;
+    if (remoteLocations != null && remoteLocations.isNotEmpty) {
+      updatedList = remoteLocations
+          .map((item) => LocationModel(
+                id: item['id'].toString(),
+                name: item['name'] ?? '',
+                category: item['category'] ?? 'bengkel',
+                address: item['address'] ?? '',
+                distanceKm: (item['distanceKm'] as num?)?.toDouble() ?? 0.0,
+                openHours: item['openHours'] ?? '',
+                phone: item['phone'] ?? '',
+                rating: (item['rating'] as num?)?.toDouble() ?? 4.5,
+                latitude: (item['latitude'] as num?)?.toDouble() ?? -0.9244,
+                longitude: (item['longitude'] as num?)?.toDouble() ?? 100.3605,
+              ))
+          .toList();
+    } else {
+      updatedList = _defaultLocations.map((loc) {
+        final meters = Geolocator.distanceBetween(
+          _userLatLng.latitude,
+          _userLatLng.longitude,
+          loc.latitude,
+          loc.longitude,
+        );
+        return loc.copyWith(distanceKm: double.parse((meters / 1000).toStringAsFixed(2)));
+      }).toList()
+        ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _locations = updatedList;
+      _isGpsActive = gpsLocked;
+      _currentGpsArea = gpsLocked
+          ? '${_userLatLng.latitude.toStringAsFixed(4)}, ${_userLatLng.longitude.toStringAsFixed(4)} (GPS Aktif)'
+          : 'Padang, Sumatera Barat (Default)';
     });
+
+    try {
+      _mapController.move(_userLatLng, 13.0);
+    } catch (_) {}
+
+    if (showFeedback && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            gpsLocked
+                ? 'Sinyal GPS terkunci! Jarak bengkel & Samsat diperbarui.'
+                : 'GPS tidak tersedia/ditolak, menampilkan titik sekitar Padang.',
+          ),
+          backgroundColor: gpsLocked ? AppColors.success : AppColors.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _refreshGpsLocation() {
+    _detectGpsAndLoadLocations(showFeedback: true);
   }
 
   @override
@@ -192,104 +308,147 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
             ),
           ),
 
-          // Map Preview Card
-          InkWell(
-            onTap: () {
-              const query = 'Bengkel motor resmi dan kantor Samsat di Padang';
-              final mapsUrl = 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}';
-              launchMapUrl(mapsUrl);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Membuka Google Maps di area Padang...'),
-                  backgroundColor: AppColors.primary,
-                  behavior: SnackBarBehavior.floating,
+          // Interactive FlutterMap (OpenStreetMap + GPS + Markers)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            height: 210,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
-              );
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              height: 130,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+              ],
+            ),
+            child: Stack(
+              children: [
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: _userLatLng,
+                    initialZoom: 13.0,
                   ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: 0.15,
-                      child: Center(
-                        child: Icon(Icons.map_outlined, size: 140, color: Colors.blue.shade200),
-                      ),
+                  children: [
+                    TileLayer(
+                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.example.odotrack',
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.primary,
-                                    shape: BoxShape.circle,
+                    MarkerLayer(
+                      markers: [
+                        // User GPS Marker
+                        Marker(
+                          point: _userLatLng,
+                          width: 36,
+                          height: 36,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.blue.withValues(alpha: 0.25),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade600,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2.5),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Bengkel & Samsat Markers
+                        ..._filteredLocations.map((loc) {
+                          final isSamsat = loc.category == 'samsat';
+                          return Marker(
+                            point: LatLng(loc.latitude, loc.longitude),
+                            width: 40,
+                            height: 40,
+                            child: GestureDetector(
+                              onTap: () {
+                                _mapController.move(LatLng(loc.latitude, loc.longitude), 15.0);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('${loc.name} (${loc.distanceKm} km)'),
+                                    duration: const Duration(seconds: 2),
+                                    behavior: SnackBarBehavior.floating,
                                   ),
-                                  child: const Icon(Icons.my_location, color: Colors.white, size: 14),
-                                ),
-                                const SizedBox(width: 8),
+                                );
+                              },
+                              child: Icon(
+                                Icons.location_pin,
+                                color: isSamsat ? Colors.amber.shade700 : AppColors.primary,
+                                size: 36,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ],
+                ),
+                // Overlay GPS status & Buka Google Maps button
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.my_location,
+                          color: _isGpsActive ? AppColors.success : Colors.amber,
+                          size: 15,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '$_currentGpsArea • ${_filteredLocations.length} titik',
+                            style: const TextStyle(color: Colors.white, fontSize: 11),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () {
+                            const query = 'Bengkel motor resmi dan kantor Samsat di Padang';
+                            final mapsUrl =
+                                'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}';
+                            launchMapUrl(mapsUrl);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              children: [
                                 Text(
-                                  _isGpsActive ? 'GPS / Radar Terdekat Aktif' : 'GPS Offline',
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                  'Google Maps',
+                                  style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
                                 ),
+                                SizedBox(width: 4),
+                                Icon(Icons.open_in_new, color: Colors.white, size: 11),
                               ],
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Text(
-                                    'Buka Maps',
-                                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-                                  ),
-                                  SizedBox(width: 4),
-                                  Icon(Icons.open_in_new, color: Colors.white, size: 12),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Lokasi Anda: $_currentGpsArea. Menampilkan ${_filteredLocations.length} titik terdekat.',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
