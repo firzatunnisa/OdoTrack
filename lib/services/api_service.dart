@@ -54,63 +54,56 @@ class ApiService {
   }
 
   // --- AUTH ---
-  Future<Map<String, dynamic>?> register({
+  Future<AuthResult> register({
     String? userId,
     required String name,
     required String email,
     String phone = '',
     String password = '',
-  }) async {
-    try {
-      final res = await http
-          .post(
-            Uri.parse('$baseUrl/auth/register'),
-            headers: _headers,
-            body: jsonEncode({
-              if (userId != null && userId.isNotEmpty) 'userId': userId,
-              'name': name,
-              'email': email,
-              'phone': phone,
-              'password': password,
-            }),
-          )
-          .timeout(timeoutDuration);
-      if (res.statusCode == 200 || res.statusCode == 201) {
-        final decoded = jsonDecode(res.body);
-        if (decoded['token'] != null) {
-          authToken = decoded['token'].toString();
-        }
-        return decoded['data'];
-      }
-    } catch (e) {
-      debugPrint('[ApiService] register error: $e');
-    }
-    return null;
+  }) {
+    return _authRequest('register', {
+      if (userId != null && userId.isNotEmpty) 'userId': userId,
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'password': password,
+    });
   }
 
-  Future<Map<String, dynamic>?> login(String identifier, {String password = ''}) async {
+  Future<AuthResult> login(String identifier, {String password = ''}) {
+    return _authRequest('login', {
+      'identifier': identifier,
+      'password': password,
+    });
+  }
+
+  /// Mengirim request autentikasi dan membedakan tiga kemungkinan hasil:
+  /// berhasil, ditolak server (mis. password salah), atau server tidak terjangkau.
+  Future<AuthResult> _authRequest(String endpoint, Map<String, dynamic> body) async {
     try {
       final res = await http
           .post(
-            Uri.parse('$baseUrl/auth/login'),
+            Uri.parse('$baseUrl/auth/$endpoint'),
             headers: _headers,
-            body: jsonEncode({
-              'identifier': identifier,
-              'password': password,
-            }),
+            body: jsonEncode(body),
           )
           .timeout(timeoutDuration);
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
+      final decoded = jsonDecode(res.body);
+      if (res.statusCode == 200 || res.statusCode == 201) {
         if (decoded['token'] != null) {
           authToken = decoded['token'].toString();
         }
-        return decoded['data'];
+        return AuthResult.success(Map<String, dynamic>.from(decoded['data'] as Map));
+      }
+      if (res.statusCode >= 400 && res.statusCode < 500) {
+        return AuthResult.rejected(
+          decoded['message']?.toString() ?? 'Permintaan ditolak oleh server.',
+        );
       }
     } catch (e) {
-      debugPrint('[ApiService] login error: $e');
+      debugPrint('[ApiService] $endpoint error: $e');
     }
-    return null;
+    return const AuthResult.offline();
   }
 
   Future<bool> resetPassword({
@@ -452,4 +445,26 @@ class ApiService {
       return false;
     }
   }
+}
+
+/// Hasil request login/register ke backend.
+class AuthResult {
+  final Map<String, dynamic>? user;
+  final String? errorMessage;
+  final bool isOffline;
+
+  const AuthResult.success(Map<String, dynamic> this.user)
+      : errorMessage = null,
+        isOffline = false;
+
+  const AuthResult.rejected(String this.errorMessage)
+      : user = null,
+        isOffline = false;
+
+  const AuthResult.offline()
+      : user = null,
+        errorMessage = null,
+        isOffline = true;
+
+  bool get isSuccess => user != null;
 }
