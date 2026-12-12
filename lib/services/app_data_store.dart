@@ -262,6 +262,12 @@ class AppDataStore extends ChangeNotifier {
               userId: payload['userId']?.toString() ?? userId,
             );
             break;
+          case 'updateProfilePhoto':
+            ok = await ApiService.instance.updateProfilePhoto(
+              payload['photo']?.toString(),
+              userId: payload['userId']?.toString() ?? userId,
+            );
+            break;
           case 'updateSettings':
             ok = await ApiService.instance.updateSettings(
               userId: payload['userId']?.toString() ?? userId,
@@ -349,6 +355,9 @@ class AppDataStore extends ChangeNotifier {
           }
           if (p['role'] != null && p['role'].toString().trim().isNotEmpty) {
             userRole = p['role'].toString().trim();
+          }
+          if (p['photo_path'] != null && p['photo_path'].toString().trim().isNotEmpty) {
+            userPhoto = p['photo_path'].toString().trim();
           }
         }
 
@@ -554,6 +563,12 @@ class AppDataStore extends ChangeNotifier {
     userPhoto = base64Photo;
     _saveToPreferences();
     notifyListeners();
+
+    _syncOrQueue(
+      () => ApiService.instance.updateProfilePhoto(base64Photo, userId: userId),
+      'updateProfilePhoto',
+      {'userId': userId, 'photo': base64Photo},
+    );
   }
 
   void updateNotificationSettings({

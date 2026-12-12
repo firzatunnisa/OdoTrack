@@ -91,6 +91,7 @@ async function initTables() {
       );
 
       ALTER TABLE users ADD COLUMN IF NOT EXISTS fcm_token TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_path TEXT;
 
       CREATE TABLE IF NOT EXISTS locations (
           id VARCHAR(50) PRIMARY KEY,

@@ -373,6 +373,22 @@ class ApiService {
     }
   }
 
+  Future<bool> updateProfilePhoto(String? photo, {String userId = 'u_default'}) async {
+    try {
+      final res = await http
+          .put(
+            Uri.parse('$baseUrl/profile/photo'),
+            headers: _headers,
+            body: jsonEncode({'userId': userId, 'photo': photo}),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] updateProfilePhoto error: $e');
+      return false;
+    }
+  }
+
   Future<bool> updateSettings({
     String userId = 'u_default',
     required bool service,

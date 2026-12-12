@@ -1,8 +1,9 @@
 const db = require('../../db');
+const { saveBase64Image } = require('../../utils/imageStorage');
 
 async function getProfile(userId) {
   const userRes = await db.query(
-    'SELECT id, name, email, phone, role FROM users WHERE id = $1;',
+    'SELECT id, name, email, phone, role, photo_path FROM users WHERE id = $1;',
     [userId]
   );
   if (userRes.rows.length === 0) {
@@ -64,4 +65,20 @@ async function updateSettings(userId, { notifService, notifTax, notifH7, notifH3
   return result.rows[0];
 }
 
-module.exports = { getProfile, updateProfile, updateSettings };
+async function updateProfilePhoto(userId, photoData) {
+  const storedPath = photoData ? saveBase64Image(photoData, 'avatar') : null;
+  const result = await db.query(
+    `UPDATE users SET photo_path = $1, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $2
+     RETURNING id, name, email, phone, role, photo_path;`,
+    [storedPath, userId]
+  );
+  if (result.rows.length === 0) {
+    const err = new Error('User tidak ditemukan');
+    err.statusCode = 404;
+    throw err;
+  }
+  return result.rows[0];
+}
+
+module.exports = { getProfile, updateProfile, updateProfilePhoto, updateSettings };
