@@ -8,6 +8,7 @@ import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/widgets/app_bottom_nav_bar.dart';
 import 'package:odotrack/utils/formatters.dart';
+import 'package:odotrack/utils/image_helper.dart';
 
 class VehicleListPage extends StatefulWidget {
   final bool isEmbedded;
@@ -147,6 +148,8 @@ class _VehicleListPageState extends State<VehicleListPage> {
                 right: 20,
                 child: ElevatedButton(
                   onPressed: () async {
+                    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                    if (!context.mounted) return;
                     final newVehicleData = await Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -273,17 +276,23 @@ class _VehicleListPageState extends State<VehicleListPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 60,
+                height: 60,
                 color: hasPhoto ? AppColors.successLight : AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                hasPhoto ? Icons.photo_camera_front : Icons.two_wheeler,
-                color: hasPhoto ? AppColors.success : AppColors.primary,
-                size: 26,
+                child: ImageHelper.buildImage(
+                  data: vehicle.imagePath,
+                  width: 60,
+                  height: 60,
+                  fit: BoxFit.cover,
+                  fallback: Icon(
+                    Icons.two_wheeler,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 14),
