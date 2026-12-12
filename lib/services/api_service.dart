@@ -35,6 +35,7 @@ class ApiService {
     final candidateUrls = [
       baseUrl,
       'http://localhost:3000/api',
+      'http://192.168.1.4:3000/api',
       'http://10.44.55.223:3000/api',
       'http://10.0.2.2:3000/api',
     ];

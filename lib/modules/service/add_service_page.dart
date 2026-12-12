@@ -355,7 +355,7 @@ class _AddServicePageState extends State<AddServicePage> {
     return Icons.build_outlined;
   }
 
-  void _validateAndSave() {
+  Future<void> _validateAndSave() async {
     setState(() {
       _kmErrorText = null;
       _costErrorText = null;
@@ -422,6 +422,9 @@ class _AddServicePageState extends State<AddServicePage> {
       icon: _getIconForType(_typeController.text),
       notaImagePath: _notaPhoto,
     );
+
+    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+    if (!mounted) return;
 
     if (isEdit) {
       AppDataStore.instance.updateService(newRecord);

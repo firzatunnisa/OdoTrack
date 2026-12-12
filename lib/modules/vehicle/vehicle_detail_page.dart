@@ -93,8 +93,8 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                     if (odo < 0) {
                       return 'Odometer tidak boleh negatif';
                     }
-                    if (odo < currentOdoValue) {
-                      return 'Tidak boleh kurang dari odometer saat ini ($currentOdoValue km)';
+                    if (odo <= currentOdoValue) {
+                      return 'Harus lebih besar dari odometer saat ini ($currentOdoValue km)';
                     }
                     return null;
                   },
@@ -110,8 +110,10 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
               child: const Text('Batal', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (formKey.currentState!.validate()) {
+                  if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                  if (!context.mounted) return;
                   final newOdo = int.parse(odometerController.text.trim());
                   setState(() {
                     currentVehicle['odometer'] = newOdo.toString();
@@ -171,7 +173,9 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
               child: const Text('Batal', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                if (!context.mounted) return;
                 final id = currentVehicle['id']?.toString() ?? '';
                 AppDataStore.instance.deleteVehicle(id);
                 Navigator.pop(context);

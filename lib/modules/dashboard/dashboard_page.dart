@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'widgets/active_vehicle_card.dart';
@@ -13,6 +14,7 @@ import '../profile/profile_page.dart';
 import '../main_screen.dart';
 import 'models/reminder_model.dart';
 import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/utils/image_helper.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 import '../../widgets/device_registration_card.dart';
@@ -26,8 +28,33 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserver {
   int _selectedBottomIndex = 0;
+  Timer? _connectivityTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _connectivityTimer = Timer.periodic(
+      const Duration(seconds: 6),
+      (_) => AppDataStore.instance.refreshConnectivity(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _connectivityTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AppDataStore.instance.refreshConnectivity();
+    }
+  }
 
   void _showUpdateKmDialog(Vehicle activeVehicle) {
     final controller = TextEditingController(text: activeVehicle.odometer.toString());
@@ -70,12 +97,15 @@ class _DashboardPageState extends State<DashboardPage> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            onPressed: () {
+            onPressed: () async {
               final newKm = int.tryParse(controller.text.replaceAll(RegExp(r'[^0-9]'), ''));
-              if (newKm != null && newKm >= activeVehicle.odometer) {
+              if (newKm != null && newKm > activeVehicle.odometer) {
+                if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                if (!ctx.mounted) return;
                 HapticFeedback.lightImpact();
                 AppDataStore.instance.updateOdometer(activeVehicle.id, newKm);
                 Navigator.pop(ctx);
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Kilometer ${activeVehicle.name} berhasil diupdate menjadi ${Formatters.number(newKm)} KM!'),
@@ -86,7 +116,7 @@ class _DashboardPageState extends State<DashboardPage> {
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Kilometer baru tidak boleh lebih kecil dari sebelumnya (${Formatters.number(activeVehicle.odometer)} km).'),
+                    content: Text('Kilometer baru harus lebih besar dari sebelumnya (${Formatters.number(activeVehicle.odometer)} km).'),
                     backgroundColor: AppColors.error,
                     behavior: SnackBarBehavior.floating,
                   ),
@@ -470,13 +500,21 @@ class _DashboardPageState extends State<DashboardPage> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
                     ),
-                    child: Center(
-                      child: Text(
-                        store.userName.isNotEmpty ? store.userName[0].toUpperCase() : 'U',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                    child: ClipOval(
+                      child: ImageHelper.buildImage(
+                        data: store.userPhoto,
+                        width: 34,
+                        height: 34,
+                        fit: BoxFit.cover,
+                        fallback: Center(
+                          child: Text(
+                            store.userName.isNotEmpty ? store.userName[0].toUpperCase() : 'U',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -538,7 +576,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              store.isBackendConnected ? 'Online' : 'Offline',
+                              store.isBackendConnected ? 'Online' : 'Offline (Hanya Baca)',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,

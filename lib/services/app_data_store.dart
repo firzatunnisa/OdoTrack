@@ -189,15 +189,33 @@ class AppDataStore extends ChangeNotifier {
     }
   }
 
-  // --- POSTGRESQL BACKEND SYNCHRONIZATION (TWO-WAY OFFLINE-FIRST) ---
+  // --- ONLINE-FIRST + OFFLINE READ-ONLY CACHE ---
 
-  void _enqueueSync(String action, Map<String, dynamic> payload) {
-    _pendingSync.add({
-      'action': action,
-      'payload': payload,
-      'queuedAt': DateTime.now().toIso8601String(),
-    });
-    _saveToPreferences();
+  /// Memperbarui status koneksi backend secara langsung (misal saat Wi-Fi/Data dimatikan).
+  Future<bool> refreshConnectivity() async {
+    final ok = await ApiService.instance.checkHealth();
+    if (isBackendConnected != ok) {
+      isBackendConnected = ok;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  /// Memastikan perangkat sedang online sebelum melakukan tambah/ubah/hapus data.
+  Future<bool> requireOnlineForWrite(BuildContext context) async {
+    final ok = await refreshConnectivity();
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mode Offline (Hanya Baca): butuh koneksi internet untuk menyimpan perubahan.',
+          ),
+          backgroundColor: AppColors.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+    return ok;
   }
 
   Future<void> _syncOrQueue(
@@ -208,7 +226,6 @@ class AppDataStore extends ChangeNotifier {
     final ok = await remoteCall();
     if (!ok) {
       isBackendConnected = false;
-      _enqueueSync(action, payload);
       notifyListeners();
     } else if (!isBackendConnected) {
       isBackendConnected = true;
