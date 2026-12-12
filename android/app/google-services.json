@@ -12,7 +12,20 @@
           "package_name": "com.example.odotrack"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "460025605068-1s5c9jdqod7tmi5tl4q8rdsoss11m5nd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.odotrack",
+            "certificate_hash": "744bddc02a3dac02d217b956126e2373a12ee8ba"
+          }
+        },
+        {
+          "client_id": "460025605068-7403r0ou85bra9un4i7dpdi4367eue2j.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyA5oiqHDg9Y16ACPjr38Ouuu9IrNy0-lnc"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "460025605068-7403r0ou85bra9un4i7dpdi4367eue2j.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
