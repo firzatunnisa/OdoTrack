@@ -35,6 +35,7 @@ class ApiService {
     final candidateUrls = [
       baseUrl,
       'http://localhost:3000/api',
+      'http://192.168.1.4:3000/api',
       'http://10.44.55.223:3000/api',
       'http://10.0.2.2:3000/api',
     ];
@@ -369,6 +370,22 @@ class ApiService {
       return res.statusCode == 200;
     } catch (e) {
       debugPrint('[ApiService] updateProfile error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> updateProfilePhoto(String? photo, {String userId = 'u_default'}) async {
+    try {
+      final res = await http
+          .put(
+            Uri.parse('$baseUrl/profile/photo'),
+            headers: _headers,
+            body: jsonEncode({'userId': userId, 'photo': photo}),
+          )
+          .timeout(timeoutDuration);
+      return res.statusCode == 200;
+    } catch (e) {
+      debugPrint('[ApiService] updateProfilePhoto error: $e');
       return false;
     }
   }

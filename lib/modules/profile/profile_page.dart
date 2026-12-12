@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:image_picker/image_picker.dart';
 import 'about_page.dart';
 import '../auth/landing_page.dart';
 import '../vehicle/vehicle_list_page.dart';
@@ -7,6 +12,7 @@ import '../dashboard/reminder_page.dart';
 import '../main_screen.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/image_helper.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -18,6 +24,221 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  void _showAvatarPickerDialog() {
+    final store = AppDataStore.instance;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Foto Profil', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(Icons.camera_alt, color: AppColors.primary),
+                ),
+                title: const Text('Ambil Foto dari Kamera'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final photo = await ImageHelper.pickImageAsBase64(ImageSource.camera);
+                  if (photo != null && mounted) {
+                    final bytes = ImageHelper.decodeBase64(photo);
+                    if (bytes != null) _showConfirmPhotoDialog(bytes);
+                  }
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(Icons.photo_library, color: AppColors.primary),
+                ),
+                title: const Text('Pilih dari Galeri'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final photo = await ImageHelper.pickImageAsBase64(ImageSource.gallery);
+                  if (photo != null && mounted) {
+                    final bytes = ImageHelper.decodeBase64(photo);
+                    if (bytes != null) _showConfirmPhotoDialog(bytes);
+                  }
+                },
+              ),
+              if (store.userPhoto != null && store.userPhoto!.isNotEmpty)
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: AppColors.errorLight,
+                    child: Icon(Icons.delete_outline, color: AppColors.error),
+                  ),
+                  title: const Text('Hapus Foto Profil', style: TextStyle(color: AppColors.error)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    store.updateProfilePhoto(null);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showConfirmPhotoDialog(Uint8List imageBytes) {
+    final controller = TransformationController();
+    final boundaryKey = GlobalKey();
+    double currentScale = 1.0;
+    bool isSaving = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          void applyScale(double nextScale) {
+            final clamped = nextScale.clamp(0.8, 4.0);
+            setDialogState(() {
+              currentScale = clamped;
+              controller.value = Matrix4.identity()..scaleByDouble(clamped, clamped, 1.0, 1.0);
+            });
+          }
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text(
+              'Atur & Konfirmasi Foto',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Geser atau cubit foto untuk zoom in / zoom out sebelum disimpan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.primary, width: 3),
+                    color: Colors.grey.shade100,
+                  ),
+                  child: ClipOval(
+                    child: RepaintBoundary(
+                      key: boundaryKey,
+                      child: InteractiveViewer(
+                        transformationController: controller,
+                        minScale: 0.8,
+                        maxScale: 4.0,
+                        boundaryMargin: const EdgeInsets.all(60),
+                        onInteractionEnd: (_) {
+                          setDialogState(() {
+                            currentScale = controller.value.getMaxScaleOnAxis().clamp(0.8, 4.0);
+                          });
+                        },
+                        child: Image.memory(
+                          imageBytes,
+                          width: 220,
+                          height: 220,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Zoom Out',
+                      onPressed: isSaving ? null : () => applyScale(currentScale - 0.3),
+                      icon: const Icon(Icons.zoom_out, color: AppColors.primary),
+                    ),
+                    Text(
+                      '${(currentScale * 100).round()}%',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    IconButton(
+                      tooltip: 'Zoom In',
+                      onPressed: isSaving ? null : () => applyScale(currentScale + 0.3),
+                      icon: const Icon(Icons.zoom_in, color: AppColors.primary),
+                    ),
+                    TextButton(
+                      onPressed: isSaving ? null : () => applyScale(1.0),
+                      child: const Text('Reset', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            actionsAlignment: MainAxisAlignment.spaceBetween,
+            actions: [
+              TextButton(
+                onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        setDialogState(() => isSaving = true);
+                        if (!await AppDataStore.instance.requireOnlineForWrite(context)) {
+                          if (ctx.mounted) setDialogState(() => isSaving = false);
+                          return;
+                        }
+                        String resultBase64 = base64Encode(imageBytes);
+                        try {
+                          final boundary = boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+                          if (boundary != null) {
+                            final ui.Image captured = await boundary.toImage(pixelRatio: 2.0);
+                            final byteData = await captured.toByteData(format: ui.ImageByteFormat.png);
+                            if (byteData != null) {
+                              resultBase64 = base64Encode(byteData.buffer.asUint8List());
+                            }
+                          }
+                        } catch (_) {}
+                        AppDataStore.instance.updateProfilePhoto(resultBase64);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Foto profil berhasil diperbarui!'),
+                              backgroundColor: AppColors.success,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Gunakan Foto Ini', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
+      ),
+    ).then((_) => controller.dispose());
+  }
+
   void _showLogoutDialog() {
     showDialog(
       context: context,
@@ -397,17 +618,44 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primaryLight,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.person_outline_rounded,
-                              color: AppColors.primary,
-                              size: 28,
+                          GestureDetector(
+                            onTap: _showAvatarPickerDialog,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: ImageHelper.buildImage(
+                                    data: store.userPhoto,
+                                    width: 52,
+                                    height: 52,
+                                    fallback: const Icon(
+                                      Icons.person_outline_rounded,
+                                      color: AppColors.primary,
+                                      size: 28,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 1.5),
+                                    ),
+                                    child: const Icon(Icons.camera_alt, size: 11, color: Colors.white),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 14),

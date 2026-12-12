@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:odotrack/modules/vehicle/add_vehicle_page.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/services/app_data_store.dart';
@@ -55,6 +56,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                 TextFormField(
                   controller: odometerController,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: Colors.grey.shade50,
@@ -91,8 +93,8 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                     if (odo < 0) {
                       return 'Odometer tidak boleh negatif';
                     }
-                    if (odo < currentOdoValue) {
-                      return 'Tidak boleh kurang dari odometer saat ini ($currentOdoValue km)';
+                    if (odo <= currentOdoValue) {
+                      return 'Harus lebih besar dari odometer saat ini ($currentOdoValue km)';
                     }
                     return null;
                   },
@@ -108,8 +110,10 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
               child: const Text('Batal', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (formKey.currentState!.validate()) {
+                  if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                  if (!context.mounted) return;
                   final newOdo = int.parse(odometerController.text.trim());
                   setState(() {
                     currentVehicle['odometer'] = newOdo.toString();
@@ -169,7 +173,9 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
               child: const Text('Batal', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                if (!context.mounted) return;
                 final id = currentVehicle['id']?.toString() ?? '';
                 AppDataStore.instance.deleteVehicle(id);
                 Navigator.pop(context);

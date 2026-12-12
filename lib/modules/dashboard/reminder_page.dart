@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'models/reminder_model.dart';
 import 'widgets/reminder_item_card.dart';
 import 'widgets/add_reminder_sheet.dart';
@@ -6,6 +7,7 @@ import 'nearby_locations_page.dart';
 import '../vehicle/vehicle_list_page.dart';
 import '../profile/profile_page.dart';
 import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/services/local_notification_service.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/widgets/app_bottom_nav_bar.dart';
 import 'package:odotrack/utils/formatters.dart';
@@ -20,6 +22,7 @@ class ReminderPage extends StatefulWidget {
 
 class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  String _selectedVehicleId = 'all';
 
   @override
   void initState() {
@@ -33,7 +36,9 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     super.dispose();
   }
 
-  void _addNewReminder(ReminderModel reminder) {
+  Future<void> _addNewReminder(ReminderModel reminder) async {
+    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+    if (!mounted) return;
     AppDataStore.instance.addReminder(reminder);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -44,7 +49,9 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     );
   }
 
-  void _toggleReminder(String id, bool val) {
+  Future<void> _toggleReminder(String id, bool val) async {
+    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+    HapticFeedback.lightImpact();
     AppDataStore.instance.toggleReminder(id, val);
   }
 
@@ -65,9 +72,13 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
               backgroundColor: AppColors.success,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
+            onPressed: () async {
+              if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+              if (!ctx.mounted) return;
+              HapticFeedback.lightImpact();
               Navigator.pop(ctx);
               AppDataStore.instance.markReminderDone(item.id);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('${item.title} selesai! Jadwal diperbarui ke periode berikutnya.'),
@@ -100,9 +111,12 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
+            onPressed: () async {
+              if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+              if (!ctx.mounted) return;
               Navigator.pop(ctx);
               AppDataStore.instance.deleteReminder(item.id);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Pengingat "${item.title}" berhasil dihapus'),
@@ -333,12 +347,15 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
   }
 
   List<ReminderModel> _getFilteredReminders(List<ReminderModel> all, int tabIndex) {
+    final byVehicle = _selectedVehicleId == 'all'
+        ? all
+        : all.where((r) => r.vehicleId == _selectedVehicleId).toList();
     if (tabIndex == 1) {
-      return all.where((r) => r.category == 'service').toList();
+      return byVehicle.where((r) => r.category == 'service').toList();
     } else if (tabIndex == 2) {
-      return all.where((r) => r.category == 'tax').toList();
+      return byVehicle.where((r) => r.category == 'tax').toList();
     }
-    return all;
+    return byVehicle;
   }
 
   @override
@@ -347,6 +364,10 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
       listenable: AppDataStore.instance,
       builder: (context, _) {
         final reminders = AppDataStore.instance.reminders;
+        final vehicles = AppDataStore.instance.vehicles;
+        if (_selectedVehicleId != 'all' && !vehicles.any((v) => v.id == _selectedVehicleId)) {
+          _selectedVehicleId = 'all';
+        }
         final criticalCount = reminders.where((r) => r.status == 'critical' && r.isEnabled).length;
         final warningCount = reminders.where((r) => r.status == 'warning' && r.isEnabled).length;
 
@@ -362,6 +383,26 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
             automaticallyImplyLeading: !widget.isEmbedded,
             elevation: 0,
             actions: [
+              IconButton(
+                icon: const Icon(Icons.notifications_active_outlined),
+                tooltip: 'Tes Notifikasi Latar Belakang (5 detik)',
+                onPressed: () async {
+                  await LocalNotificationService.instance.scheduleDelayedTestNotification(
+                    seconds: 5,
+                    soundEnabled: AppDataStore.instance.soundEnabled,
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Notifikasi dijadwalkan 5 detik lagi! Tutup/minimize aplikasi untuk tes di latar belakang.',
+                      ),
+                      backgroundColor: AppColors.primary,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
               IconButton(
                 icon: const Icon(Icons.near_me_outlined),
                 tooltip: 'Cari Bengkel & Samsat',
@@ -424,6 +465,37 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                   ),
                 ),
 
+              // Vehicle filter chips (when multiple vehicles exist)
+              if (vehicles.length > 1)
+                Container(
+                  width: double.infinity,
+                  color: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Semua Motor'),
+                          selected: _selectedVehicleId == 'all',
+                          selectedColor: AppColors.primaryLight,
+                          onSelected: (_) => setState(() => _selectedVehicleId = 'all'),
+                        ),
+                        const SizedBox(width: 8),
+                        ...vehicles.map((v) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(v.name),
+                                selected: _selectedVehicleId == v.id,
+                                selectedColor: AppColors.primaryLight,
+                                onSelected: (_) => setState(() => _selectedVehicleId = v.id),
+                              ),
+                            )),
+                      ],
+                    ),
+                  ),
+                ),
+
               // Tab Content
               Expanded(
                 child: TabBarView(
@@ -475,34 +547,51 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
 
   Widget _buildReminderList(List<ReminderModel> list) {
     if (list.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => AppDataStore.instance.refreshFromBackend(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Icon(Icons.notifications_none, size: 64, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            Text(
-              'Belum ada pengingat di kategori ini',
-              style: TextStyle(fontSize: 15, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+            SizedBox(
+              height: 320,
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.notifications_none, size: 64, color: Colors.grey.shade400),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Belum ada pengingat di kategori ini',
+                      style: TextStyle(fontSize: 15, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: list.length,
-      itemBuilder: (context, index) {
-        final item = list[index];
-        return ReminderItemCard(
-          reminder: item,
-          onToggle: (val) => _toggleReminder(item.id, val),
-          onMarkDone: () => _markDone(item),
-          onEdit: () => _showEditSheet(item),
-          onDelete: () => _deleteReminder(item),
-        );
-      },
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => AppDataStore.instance.refreshFromBackend(),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: list.length,
+        itemBuilder: (context, index) {
+          final item = list[index];
+          return ReminderItemCard(
+            reminder: item,
+            onToggle: (val) => _toggleReminder(item.id, val),
+            onMarkDone: () => _markDone(item),
+            onEdit: () => _showEditSheet(item),
+            onDelete: () => _deleteReminder(item),
+          );
+        },
+      ),
     );
   }
 }

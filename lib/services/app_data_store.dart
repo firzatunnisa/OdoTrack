@@ -7,6 +7,7 @@ import '../modules/dashboard/models/reminder_model.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import 'api_service.dart';
+import 'local_notification_service.dart';
 
 /// Centralized state management for OdoTrack.
 /// Synchronizes Vehicles, Service Records, Reminders, and User Profile
@@ -41,6 +42,7 @@ class AppDataStore extends ChangeNotifier {
   String userPhone = '';
   String userRole = 'Pemilik Kendaraan Pribadi';
   String userPassword = '';
+  String? userPhoto;
 
   // Notification Preferences
   bool notifService = true;
@@ -105,11 +107,26 @@ class AppDataStore extends ChangeNotifier {
       await prefs.setString('odotrack_reminders', remindersJson);
 
       await prefs.setString('odotrack_pendingSync', jsonEncode(_pendingSync));
+      if (userPhoto != null && userPhoto!.isNotEmpty) {
+        await prefs.setString('odotrack_userPhoto', userPhoto!);
+      } else {
+        await prefs.remove('odotrack_userPhoto');
+      }
       if (ApiService.instance.authToken != null) {
         await prefs.setString('odotrack_authToken', ApiService.instance.authToken!);
       } else {
         await prefs.remove('odotrack_authToken');
       }
+      LocalNotificationService.instance.syncScheduledNotifications(
+        reminders: _reminders,
+        vehicles: _vehicles,
+        notifService: notifService,
+        notifTax: notifTax,
+        notifH30: notifH30,
+        notifH7: notifH7,
+        notifH1: notifH1,
+        soundEnabled: soundEnabled,
+      );
     } catch (e) {
       debugPrint('[AppDataStore] Save to preferences error: $e');
     }
@@ -127,6 +144,7 @@ class AppDataStore extends ChangeNotifier {
         userPhone = prefs.getString('odotrack_userPhone') ?? userPhone;
         userRole = prefs.getString('odotrack_userRole') ?? userRole;
         userPassword = prefs.getString('odotrack_userPassword') ?? userPassword;
+        userPhoto = prefs.getString('odotrack_userPhoto');
         _activeVehicleId = prefs.getString('odotrack_activeVehicleId') ?? _activeVehicleId;
 
         notifService = prefs.getBool('odotrack_notifService') ?? notifService;
@@ -171,15 +189,33 @@ class AppDataStore extends ChangeNotifier {
     }
   }
 
-  // --- POSTGRESQL BACKEND SYNCHRONIZATION (TWO-WAY OFFLINE-FIRST) ---
+  // --- ONLINE-FIRST + OFFLINE READ-ONLY CACHE ---
 
-  void _enqueueSync(String action, Map<String, dynamic> payload) {
-    _pendingSync.add({
-      'action': action,
-      'payload': payload,
-      'queuedAt': DateTime.now().toIso8601String(),
-    });
-    _saveToPreferences();
+  /// Memperbarui status koneksi backend secara langsung (misal saat Wi-Fi/Data dimatikan).
+  Future<bool> refreshConnectivity() async {
+    final ok = await ApiService.instance.checkHealth();
+    if (isBackendConnected != ok) {
+      isBackendConnected = ok;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  /// Memastikan perangkat sedang online sebelum melakukan tambah/ubah/hapus data.
+  Future<bool> requireOnlineForWrite(BuildContext context) async {
+    final ok = await refreshConnectivity();
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mode Offline (Hanya Baca): butuh koneksi internet untuk menyimpan perubahan.',
+          ),
+          backgroundColor: AppColors.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+    return ok;
   }
 
   Future<void> _syncOrQueue(
@@ -190,7 +226,6 @@ class AppDataStore extends ChangeNotifier {
     final ok = await remoteCall();
     if (!ok) {
       isBackendConnected = false;
-      _enqueueSync(action, payload);
       notifyListeners();
     } else if (!isBackendConnected) {
       isBackendConnected = true;
@@ -242,6 +277,12 @@ class AppDataStore extends ChangeNotifier {
             ok = await ApiService.instance.updateProfile(
               payload['name'].toString(),
               payload['role'].toString(),
+              userId: payload['userId']?.toString() ?? userId,
+            );
+            break;
+          case 'updateProfilePhoto':
+            ok = await ApiService.instance.updateProfilePhoto(
+              payload['photo']?.toString(),
               userId: payload['userId']?.toString() ?? userId,
             );
             break;
@@ -301,21 +342,26 @@ class AppDataStore extends ChangeNotifier {
 
         // 2. Tarik data terbaru dari PostgreSQL sesuai userId aktif
         final remoteVehicles = await ApiService.instance.fetchVehicles(userId: userId);
-        if (remoteVehicles != null && remoteVehicles.isNotEmpty) {
+        if (remoteVehicles != null && (_pendingSync.isEmpty || remoteVehicles.isNotEmpty)) {
           _vehicles.clear();
           _vehicles.addAll(remoteVehicles);
+          if (_vehicles.isEmpty) {
+            _activeVehicleId = '';
+          } else if (!_vehicles.any((v) => v.id == _activeVehicleId)) {
+            _activeVehicleId = _vehicles.first.id;
+          }
         }
 
         // Tarik data servis dari PostgreSQL sesuai userId aktif
         final remoteServices = await ApiService.instance.fetchServices(userId: userId);
-        if (remoteServices != null && remoteServices.isNotEmpty) {
+        if (remoteServices != null && (_pendingSync.isEmpty || remoteServices.isNotEmpty)) {
           _services.clear();
           _services.addAll(remoteServices);
         }
 
         // Tarik data pengingat dari PostgreSQL sesuai userId aktif
         final remoteReminders = await ApiService.instance.fetchReminders(userId: userId);
-        if (remoteReminders != null && remoteReminders.isNotEmpty) {
+        if (remoteReminders != null && (_pendingSync.isEmpty || remoteReminders.isNotEmpty)) {
           _reminders.clear();
           _reminders.addAll(remoteReminders);
         }
@@ -332,6 +378,9 @@ class AppDataStore extends ChangeNotifier {
           }
           if (p['role'] != null && p['role'].toString().trim().isNotEmpty) {
             userRole = p['role'].toString().trim();
+          }
+          if (p['photo_path'] != null && p['photo_path'].toString().trim().isNotEmpty) {
+            userPhoto = p['photo_path'].toString().trim();
           }
         }
 
@@ -363,6 +412,7 @@ class AppDataStore extends ChangeNotifier {
       _reminders.clear();
       _pendingSync.clear();
       _activeVehicleId = '';
+      userPhoto = null;
       userId = remoteId;
     }
     String? field(String key) {
@@ -374,6 +424,7 @@ class AppDataStore extends ChangeNotifier {
     userEmail = field('email') ?? userEmail;
     userPhone = field('phone') ?? userPhone;
     userRole = field('role') ?? userRole;
+    userPhoto = field('photo_path') ?? userPhoto;
     userPassword = password.trim();
     isLoggedIn = true;
     isBackendConnected = true;
@@ -530,6 +581,18 @@ class AppDataStore extends ChangeNotifier {
       () => ApiService.instance.updateProfile(name, role, userId: userId),
       'updateProfile',
       {'userId': userId, 'name': name, 'role': role},
+    );
+  }
+
+  void updateProfilePhoto(String? base64Photo) {
+    userPhoto = base64Photo;
+    _saveToPreferences();
+    notifyListeners();
+
+    _syncOrQueue(
+      () => ApiService.instance.updateProfilePhoto(base64Photo, userId: userId),
+      'updateProfilePhoto',
+      {'userId': userId, 'photo': base64Photo},
     );
   }
 

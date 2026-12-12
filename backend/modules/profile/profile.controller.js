@@ -30,4 +30,14 @@ async function updateSettings(req, res) {
   }
 }
 
-module.exports = { get, update, updateSettings };
+async function updatePhoto(req, res) {
+  try {
+    const data = await profileService.updateProfilePhoto(req.user.id, req.body?.photo || null);
+    res.json({ success: true, message: 'Foto profil berhasil diperbarui!', data });
+  } catch (err) {
+    console.error('Update profile photo error:', err);
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+}
+
+module.exports = { get, update, updatePhoto, updateSettings };

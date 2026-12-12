@@ -5,6 +5,9 @@ async function getAll(req, res) {
     const rows = await servicesService.listServices({
       userId: req.user.id,
       vehicleId: req.query.vehicleId,
+      search: req.query.search,
+      limit: req.query.limit,
+      offset: req.query.offset,
     });
     res.json({ success: true, data: rows });
   } catch (err) {

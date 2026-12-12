@@ -7,7 +7,7 @@ function isFutureDate(dateObj) {
   return dateObj.getTime() > today.getTime();
 }
 
-async function listServices({ userId, vehicleId }) {
+async function listServices({ userId, vehicleId, search, limit, offset }) {
   let query = `
     SELECT s.id, s.vehicle_id, s.jenis_servis,
            TO_CHAR(s.tanggal, 'YYYY-MM-DD') AS tanggal,
@@ -21,7 +21,18 @@ async function listServices({ userId, vehicleId }) {
     params.push(vehicleId);
     query += ` AND s.vehicle_id = $${params.length}`;
   }
-  query += ' ORDER BY s.tanggal DESC, s.kilometer DESC;';
+  if (search && String(search).trim()) {
+    params.push(`%${String(search).trim().toLowerCase()}%`);
+    query += ` AND (LOWER(s.jenis_servis) LIKE $${params.length} OR LOWER(s.catatan) LIKE $${params.length})`;
+  }
+  query += ' ORDER BY s.tanggal DESC, s.kilometer DESC';
+  if (limit !== undefined) {
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
+    params.push(parsedLimit, parsedOffset);
+    query += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
+  query += ';';
   const result = await db.query(query, params);
   return result.rows;
 }

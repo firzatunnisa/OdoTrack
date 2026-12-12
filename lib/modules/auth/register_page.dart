@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:odotrack/modules/main_screen.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import 'package:odotrack/theme/app_colors.dart';
+import 'package:odotrack/utils/formatters.dart';
 import 'widgets/google_sign_in_unavailable.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -21,9 +22,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
-
-  // Standard RFC-compliant email regex
-  final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
 
   bool _isLoading = false;
 
@@ -196,16 +194,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               hint: 'Email (misal: nadila@gmail.com)',
                               icon: Icons.email_outlined,
                             ),
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) {
-                                return 'Alamat email wajib diisi';
-                              }
-                              final trimmed = v.trim();
-                              if (!_emailRegex.hasMatch(trimmed)) {
-                                return 'Format email tidak valid (contoh: nama@gmail.com)';
-                              }
-                              return null;
-                            },
+                            validator: Formatters.validateRegistrationEmail,
                           ),
                           const SizedBox(height: 12),
 

@@ -7,6 +7,7 @@ import 'package:odotrack/modules/auth/landing_page.dart';
 import 'package:odotrack/modules/main_screen.dart';
 import 'package:odotrack/routes/app_routes.dart';
 import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/services/local_notification_service.dart';
 import 'package:odotrack/services/notification_service.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/theme/app_theme.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   await AppDataStore.instance.ensureInitialized();
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    await LocalNotificationService.instance.init();
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
