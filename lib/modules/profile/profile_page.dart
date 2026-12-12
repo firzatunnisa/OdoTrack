@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:image_picker/image_picker.dart';
 import 'about_page.dart';
 import '../auth/landing_page.dart';
@@ -45,7 +49,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 onTap: () async {
                   Navigator.pop(ctx);
                   final photo = await ImageHelper.pickImageAsBase64(ImageSource.camera);
-                  if (photo != null) store.updateProfilePhoto(photo);
+                  if (photo != null && mounted) {
+                    final bytes = ImageHelper.decodeBase64(photo);
+                    if (bytes != null) _showConfirmPhotoDialog(bytes);
+                  }
                 },
               ),
               ListTile(
@@ -57,7 +64,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 onTap: () async {
                   Navigator.pop(ctx);
                   final photo = await ImageHelper.pickImageAsBase64(ImageSource.gallery);
-                  if (photo != null) store.updateProfilePhoto(photo);
+                  if (photo != null && mounted) {
+                    final bytes = ImageHelper.decodeBase64(photo);
+                    if (bytes != null) _showConfirmPhotoDialog(bytes);
+                  }
                 },
               ),
               if (store.userPhoto != null && store.userPhoto!.isNotEmpty)
@@ -77,6 +87,156 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
+  }
+
+  void _showConfirmPhotoDialog(Uint8List imageBytes) {
+    final controller = TransformationController();
+    final boundaryKey = GlobalKey();
+    double currentScale = 1.0;
+    bool isSaving = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          void applyScale(double nextScale) {
+            final clamped = nextScale.clamp(0.8, 4.0);
+            setDialogState(() {
+              currentScale = clamped;
+              controller.value = Matrix4.identity()..scaleByDouble(clamped, clamped, 1.0, 1.0);
+            });
+          }
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text(
+              'Atur & Konfirmasi Foto',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Geser atau cubit foto untuk zoom in / zoom out sebelum disimpan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.primary, width: 3),
+                    color: Colors.grey.shade100,
+                  ),
+                  child: ClipOval(
+                    child: RepaintBoundary(
+                      key: boundaryKey,
+                      child: InteractiveViewer(
+                        transformationController: controller,
+                        minScale: 0.8,
+                        maxScale: 4.0,
+                        boundaryMargin: const EdgeInsets.all(60),
+                        onInteractionEnd: (_) {
+                          setDialogState(() {
+                            currentScale = controller.value.getMaxScaleOnAxis().clamp(0.8, 4.0);
+                          });
+                        },
+                        child: Image.memory(
+                          imageBytes,
+                          width: 220,
+                          height: 220,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Zoom Out',
+                      onPressed: isSaving ? null : () => applyScale(currentScale - 0.3),
+                      icon: const Icon(Icons.zoom_out, color: AppColors.primary),
+                    ),
+                    Text(
+                      '${(currentScale * 100).round()}%',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    IconButton(
+                      tooltip: 'Zoom In',
+                      onPressed: isSaving ? null : () => applyScale(currentScale + 0.3),
+                      icon: const Icon(Icons.zoom_in, color: AppColors.primary),
+                    ),
+                    TextButton(
+                      onPressed: isSaving ? null : () => applyScale(1.0),
+                      child: const Text('Reset', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            actionsAlignment: MainAxisAlignment.spaceBetween,
+            actions: [
+              TextButton(
+                onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        setDialogState(() => isSaving = true);
+                        if (!await AppDataStore.instance.requireOnlineForWrite(context)) {
+                          if (ctx.mounted) setDialogState(() => isSaving = false);
+                          return;
+                        }
+                        String resultBase64 = base64Encode(imageBytes);
+                        try {
+                          final boundary = boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+                          if (boundary != null) {
+                            final ui.Image captured = await boundary.toImage(pixelRatio: 2.0);
+                            final byteData = await captured.toByteData(format: ui.ImageByteFormat.png);
+                            if (byteData != null) {
+                              resultBase64 = base64Encode(byteData.buffer.asUint8List());
+                            }
+                          }
+                        } catch (_) {}
+                        AppDataStore.instance.updateProfilePhoto(resultBase64);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Foto profil berhasil diperbarui!'),
+                              backgroundColor: AppColors.success,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Gunakan Foto Ini', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
+      ),
+    ).then((_) => controller.dispose());
   }
 
   void _showLogoutDialog() {
