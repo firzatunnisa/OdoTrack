@@ -19,7 +19,7 @@ async function register({ userId, name, email, phone, password }) {
   const query = `
     INSERT INTO users (id, name, email, phone, role, password)
     VALUES ($1, $2, $3, $4, $5, $6)
-    RETURNING id, name, email, phone, role, created_at;
+    RETURNING id, name, email, phone, role, photo_path, created_at;
   `;
   const values = [id, name.trim(), normalizedEmail, phone?.trim() || '', 'Pemilik Kendaraan Pribadi', hashedPassword];
   const result = await db.query(query, values);
@@ -37,7 +37,7 @@ async function register({ userId, name, email, phone, password }) {
 async function login({ identifier, password }) {
   const trimmed = identifier.trim().toLowerCase();
   const result = await db.query(
-    `SELECT id, name, email, phone, role, password, created_at
+    `SELECT id, name, email, phone, role, photo_path, password, created_at
      FROM users
      WHERE email = $1 OR phone = $2
      LIMIT 1;`,

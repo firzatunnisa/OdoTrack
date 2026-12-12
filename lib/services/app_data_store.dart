@@ -119,6 +119,7 @@ class AppDataStore extends ChangeNotifier {
       }
       LocalNotificationService.instance.syncScheduledNotifications(
         reminders: _reminders,
+        vehicles: _vehicles,
         notifService: notifService,
         notifTax: notifTax,
         notifH30: notifH30,
@@ -324,21 +325,26 @@ class AppDataStore extends ChangeNotifier {
 
         // 2. Tarik data terbaru dari PostgreSQL sesuai userId aktif
         final remoteVehicles = await ApiService.instance.fetchVehicles(userId: userId);
-        if (remoteVehicles != null && remoteVehicles.isNotEmpty) {
+        if (remoteVehicles != null && (_pendingSync.isEmpty || remoteVehicles.isNotEmpty)) {
           _vehicles.clear();
           _vehicles.addAll(remoteVehicles);
+          if (_vehicles.isEmpty) {
+            _activeVehicleId = '';
+          } else if (!_vehicles.any((v) => v.id == _activeVehicleId)) {
+            _activeVehicleId = _vehicles.first.id;
+          }
         }
 
         // Tarik data servis dari PostgreSQL sesuai userId aktif
         final remoteServices = await ApiService.instance.fetchServices(userId: userId);
-        if (remoteServices != null && remoteServices.isNotEmpty) {
+        if (remoteServices != null && (_pendingSync.isEmpty || remoteServices.isNotEmpty)) {
           _services.clear();
           _services.addAll(remoteServices);
         }
 
         // Tarik data pengingat dari PostgreSQL sesuai userId aktif
         final remoteReminders = await ApiService.instance.fetchReminders(userId: userId);
-        if (remoteReminders != null && remoteReminders.isNotEmpty) {
+        if (remoteReminders != null && (_pendingSync.isEmpty || remoteReminders.isNotEmpty)) {
           _reminders.clear();
           _reminders.addAll(remoteReminders);
         }
@@ -389,6 +395,7 @@ class AppDataStore extends ChangeNotifier {
       _reminders.clear();
       _pendingSync.clear();
       _activeVehicleId = '';
+      userPhoto = null;
       userId = remoteId;
     }
     String? field(String key) {
@@ -400,6 +407,7 @@ class AppDataStore extends ChangeNotifier {
     userEmail = field('email') ?? userEmail;
     userPhone = field('phone') ?? userPhone;
     userRole = field('role') ?? userRole;
+    userPhoto = field('photo_path') ?? userPhoto;
     userPassword = password.trim();
     isLoggedIn = true;
     isBackendConnected = true;
