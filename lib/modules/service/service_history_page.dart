@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:odotrack/modules/service/service_record.dart';
 import 'package:odotrack/modules/service/add_service_page.dart';
 import 'package:odotrack/modules/service/service_detail_page.dart';
@@ -15,7 +18,69 @@ class ServiceHistoryPage extends StatefulWidget {
 
 class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
   String _selectedFilter = 'Semua';
+  String _selectedVehicleId = 'all';
+  String _searchQuery = '';
   final List<String> _filters = ['Semua', 'Servis Ringan', 'Ganti Oli', 'Ganti Kampas Rem'];
+
+  Future<void> _exportPdf(List<ServiceRecord> records) async {
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Belum ada riwayat servis untuk diekspor ke PDF.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final doc = pw.Document();
+    final total = records.fold<int>(0, (sum, r) => sum + r.biaya);
+    final vehicles = AppDataStore.instance.vehicles;
+
+    String vehicleNameFor(String vId) {
+      final idx = vehicles.indexWhere((v) => v.id == vId);
+      if (idx == -1) return 'Sepeda Motor';
+      return '${vehicles[idx].name} (${vehicles[idx].plate})';
+    }
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        build: (context) => [
+          pw.Text(
+            'Laporan Riwayat Servis - OdoTrack',
+            style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            'Pemilik: ${AppDataStore.instance.userName} • Total ${records.length} servis • Total Biaya: ${Formatters.rupiah(total)}',
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+          ),
+          pw.SizedBox(height: 14),
+          pw.TableHelper.fromTextArray(
+            headers: ['Tanggal', 'Motor', 'Jenis Servis', 'KM', 'Biaya', 'Catatan'],
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: PdfColors.white),
+            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFF6C4DFF)),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            data: records
+                .map((r) => [
+                      Formatters.date(r.tanggal),
+                      vehicleNameFor(r.vehicleId),
+                      r.jenisServis,
+                      '${Formatters.number(r.kilometer)} km',
+                      Formatters.rupiah(r.biaya),
+                      r.catatan,
+                    ])
+                .toList(),
+          ),
+        ],
+      ),
+    );
+
+    final bytes = await doc.save();
+    await Printing.sharePdf(bytes: bytes, filename: 'riwayat_servis_odotrack.pdf');
+  }
 
   Future<void> _openAddService(int lastOdometer) async {
     if (AppDataStore.instance.vehicles.isEmpty) {
@@ -138,7 +203,11 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     return ListenableBuilder(
       listenable: AppDataStore.instance,
       builder: (context, _) {
-        final hasVehicles = AppDataStore.instance.vehicles.isNotEmpty;
+        final vehicles = AppDataStore.instance.vehicles;
+        final hasVehicles = vehicles.isNotEmpty;
+        if (_selectedVehicleId != 'all' && !vehicles.any((v) => v.id == _selectedVehicleId)) {
+          _selectedVehicleId = 'all';
+        }
         final records = AppDataStore.instance.services;
         final activeVId = AppDataStore.instance.activeVehicleId;
         final estimate = AppDataStore.instance.calculateNextServiceEstimate(activeVId);
@@ -163,6 +232,16 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
         final totalCost = records.fold(0, (sum, item) => sum + item.biaya);
 
         final filtered = records.where((r) {
+          final matchesVehicle = _selectedVehicleId == 'all' || r.vehicleId == _selectedVehicleId;
+          if (!matchesVehicle) return false;
+
+          final q = _searchQuery.trim().toLowerCase();
+          if (q.isNotEmpty &&
+              !r.jenisServis.toLowerCase().contains(q) &&
+              !r.catatan.toLowerCase().contains(q)) {
+            return false;
+          }
+
           if (_selectedFilter == 'Semua') return true;
           if (_selectedFilter == 'Ganti Oli') return r.jenisServis.contains('Oli');
           if (_selectedFilter == 'Ganti Kampas Rem') return r.jenisServis.contains('Rem');
@@ -184,9 +263,20 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
             ),
             centerTitle: false,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf_outlined, color: Colors.white),
+                tooltip: 'Export / Bagikan PDF',
+                onPressed: () => _exportPdf(filtered),
+              ),
+            ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+          body: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => AppDataStore.instance.refreshFromBackend(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
             children: [
               // FR-08: Banner Notifikasi H-7 Servis jika waktu/kilometer mendekati
               if (hasVehicles && (isH7Urgent || isKmUrgent)) ...[
@@ -418,6 +508,70 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               ),
               const SizedBox(height: 12),
 
+              // Search Bar
+              TextField(
+                onChanged: (val) => setState(() => _searchQuery = val),
+                decoration: InputDecoration(
+                  hintText: 'Cari jenis servis atau catatan...',
+                  prefixIcon: const Icon(Icons.search, color: AppColors.primary, size: 20),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Vehicle Filter Chips (when multiple vehicles exist)
+              if (vehicles.length > 1) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua Motor'),
+                        selected: _selectedVehicleId == 'all',
+                        selectedColor: AppColors.primary,
+                        backgroundColor: Colors.white,
+                        labelStyle: TextStyle(
+                          color: _selectedVehicleId == 'all' ? Colors.white : Colors.black87,
+                          fontSize: 12,
+                          fontWeight: _selectedVehicleId == 'all' ? FontWeight.bold : FontWeight.normal,
+                        ),
+                        onSelected: (_) => setState(() => _selectedVehicleId = 'all'),
+                      ),
+                      const SizedBox(width: 8),
+                      ...vehicles.map((v) {
+                        final selected = _selectedVehicleId == v.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(v.name),
+                            selected: selected,
+                            selectedColor: AppColors.primary,
+                            backgroundColor: Colors.white,
+                            labelStyle: TextStyle(
+                              color: selected ? Colors.white : Colors.black87,
+                              fontSize: 12,
+                              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                            ),
+                            onSelected: (_) => setState(() => _selectedVehicleId = v.id),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+
               // 4. Horizontal Filter Chips
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -463,6 +617,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
 
               const SizedBox(height: 80),
             ],
+          ),
           ),
           floatingActionButton: FloatingActionButton(
             onPressed: () => _openAddService(lastOdo),

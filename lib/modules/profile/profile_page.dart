@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'about_page.dart';
 import '../auth/landing_page.dart';
 import '../vehicle/vehicle_list_page.dart';
@@ -7,6 +8,7 @@ import '../dashboard/reminder_page.dart';
 import '../main_screen.dart';
 import 'package:odotrack/services/app_data_store.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/image_helper.dart';
 import '../../widgets/app_bottom_nav_bar.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -18,6 +20,65 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  void _showAvatarPickerDialog() {
+    final store = AppDataStore.instance;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Foto Profil', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(Icons.camera_alt, color: AppColors.primary),
+                ),
+                title: const Text('Ambil Foto dari Kamera'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final photo = await ImageHelper.pickImageAsBase64(ImageSource.camera);
+                  if (photo != null) store.updateProfilePhoto(photo);
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(Icons.photo_library, color: AppColors.primary),
+                ),
+                title: const Text('Pilih dari Galeri'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final photo = await ImageHelper.pickImageAsBase64(ImageSource.gallery);
+                  if (photo != null) store.updateProfilePhoto(photo);
+                },
+              ),
+              if (store.userPhoto != null && store.userPhoto!.isNotEmpty)
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: AppColors.errorLight,
+                    child: Icon(Icons.delete_outline, color: AppColors.error),
+                  ),
+                  title: const Text('Hapus Foto Profil', style: TextStyle(color: AppColors.error)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    store.updateProfilePhoto(null);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showLogoutDialog() {
     showDialog(
       context: context,
@@ -397,17 +458,44 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primaryLight,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.person_outline_rounded,
-                              color: AppColors.primary,
-                              size: 28,
+                          GestureDetector(
+                            onTap: _showAvatarPickerDialog,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: ImageHelper.buildImage(
+                                    data: store.userPhoto,
+                                    width: 52,
+                                    height: 52,
+                                    fallback: const Icon(
+                                      Icons.person_outline_rounded,
+                                      color: AppColors.primary,
+                                      size: 28,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 1.5),
+                                    ),
+                                    child: const Icon(Icons.camera_alt, size: 11, color: Colors.white),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 14),

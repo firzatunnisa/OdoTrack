@@ -7,6 +7,7 @@ import '../modules/dashboard/models/reminder_model.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import 'api_service.dart';
+import 'local_notification_service.dart';
 
 /// Centralized state management for OdoTrack.
 /// Synchronizes Vehicles, Service Records, Reminders, and User Profile
@@ -41,6 +42,7 @@ class AppDataStore extends ChangeNotifier {
   String userPhone = '';
   String userRole = 'Pemilik Kendaraan Pribadi';
   String userPassword = '';
+  String? userPhoto;
 
   // Notification Preferences
   bool notifService = true;
@@ -105,11 +107,25 @@ class AppDataStore extends ChangeNotifier {
       await prefs.setString('odotrack_reminders', remindersJson);
 
       await prefs.setString('odotrack_pendingSync', jsonEncode(_pendingSync));
+      if (userPhoto != null && userPhoto!.isNotEmpty) {
+        await prefs.setString('odotrack_userPhoto', userPhoto!);
+      } else {
+        await prefs.remove('odotrack_userPhoto');
+      }
       if (ApiService.instance.authToken != null) {
         await prefs.setString('odotrack_authToken', ApiService.instance.authToken!);
       } else {
         await prefs.remove('odotrack_authToken');
       }
+      LocalNotificationService.instance.syncScheduledNotifications(
+        reminders: _reminders,
+        notifService: notifService,
+        notifTax: notifTax,
+        notifH30: notifH30,
+        notifH7: notifH7,
+        notifH1: notifH1,
+        soundEnabled: soundEnabled,
+      );
     } catch (e) {
       debugPrint('[AppDataStore] Save to preferences error: $e');
     }
@@ -127,6 +143,7 @@ class AppDataStore extends ChangeNotifier {
         userPhone = prefs.getString('odotrack_userPhone') ?? userPhone;
         userRole = prefs.getString('odotrack_userRole') ?? userRole;
         userPassword = prefs.getString('odotrack_userPassword') ?? userPassword;
+        userPhoto = prefs.getString('odotrack_userPhoto');
         _activeVehicleId = prefs.getString('odotrack_activeVehicleId') ?? _activeVehicleId;
 
         notifService = prefs.getBool('odotrack_notifService') ?? notifService;
@@ -531,6 +548,12 @@ class AppDataStore extends ChangeNotifier {
       'updateProfile',
       {'userId': userId, 'name': name, 'role': role},
     );
+  }
+
+  void updateProfilePhoto(String? base64Photo) {
+    userPhoto = base64Photo;
+    _saveToPreferences();
+    notifyListeners();
   }
 
   void updateNotificationSettings({
