@@ -22,7 +22,58 @@ class LocalNotificationService {
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidInit);
     await _plugin.initialize(settings: initSettings);
+
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.requestNotificationsPermission();
+    await androidPlugin?.requestExactAlarmsPermission();
+
     _initialized = true;
+  }
+
+  Future<void> _scheduleExactOrInexact({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails details,
+  }) async {
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+    } catch (_) {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+  }
+
+  /// Jadwalkan notifikasi uji coba beberapa detik dari sekarang (untuk tes latar belakang).
+  Future<void> scheduleDelayedTestNotification({
+    int seconds = 5,
+    bool soundEnabled = true,
+  }) async {
+    if (kIsWeb) return;
+    if (!_initialized) await init();
+    final target = tz.TZDateTime.now(tz.local).add(Duration(seconds: seconds));
+    await _scheduleExactOrInexact(
+      id: 9999,
+      title: 'Tes Pengingat OdoTrack',
+      body: 'Notifikasi latar belakang berhasil berbunyi (${seconds}d)!',
+      scheduledDate: target,
+      details: _details(soundEnabled: soundEnabled),
+    );
   }
 
   NotificationDetails _details({required bool soundEnabled}) {
@@ -80,13 +131,12 @@ class LocalNotificationService {
             ).subtract(Duration(days: entry.key));
 
             if (scheduleDate.isAfter(now)) {
-              await _plugin.zonedSchedule(
+              await _scheduleExactOrInexact(
                 id: notifId++,
                 title: '${r.title} (H-${entry.key})',
                 body: '${r.vehicleName}: jatuh tempo dalam ${entry.key} hari.',
                 scheduledDate: tz.TZDateTime.from(scheduleDate, tz.local),
-                notificationDetails: _details(soundEnabled: soundEnabled),
-                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+                details: _details(soundEnabled: soundEnabled),
               );
             }
           }
@@ -114,13 +164,12 @@ class LocalNotificationService {
             ).subtract(Duration(days: entry.key));
 
             if (scheduleDate.isAfter(now)) {
-              await _plugin.zonedSchedule(
+              await _scheduleExactOrInexact(
                 id: notifId++,
                 title: 'Estimasi Servis ${v.name} (H-${entry.key})',
                 body: 'Jadwal servis berkala ${v.name} (${v.plate}) tersisa ${entry.key} hari.',
                 scheduledDate: tz.TZDateTime.from(scheduleDate, tz.local),
-                notificationDetails: _details(soundEnabled: soundEnabled),
-                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+                details: _details(soundEnabled: soundEnabled),
               );
             }
           }

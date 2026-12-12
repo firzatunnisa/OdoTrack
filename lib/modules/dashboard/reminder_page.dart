@@ -7,6 +7,7 @@ import 'nearby_locations_page.dart';
 import '../vehicle/vehicle_list_page.dart';
 import '../profile/profile_page.dart';
 import 'package:odotrack/services/app_data_store.dart';
+import 'package:odotrack/services/local_notification_service.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/widgets/app_bottom_nav_bar.dart';
 import 'package:odotrack/utils/formatters.dart';
@@ -35,7 +36,9 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     super.dispose();
   }
 
-  void _addNewReminder(ReminderModel reminder) {
+  Future<void> _addNewReminder(ReminderModel reminder) async {
+    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+    if (!mounted) return;
     AppDataStore.instance.addReminder(reminder);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -46,7 +49,8 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     );
   }
 
-  void _toggleReminder(String id, bool val) {
+  Future<void> _toggleReminder(String id, bool val) async {
+    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
     HapticFeedback.lightImpact();
     AppDataStore.instance.toggleReminder(id, val);
   }
@@ -68,10 +72,13 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
               backgroundColor: AppColors.success,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
+            onPressed: () async {
+              if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+              if (!ctx.mounted) return;
               HapticFeedback.lightImpact();
               Navigator.pop(ctx);
               AppDataStore.instance.markReminderDone(item.id);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('${item.title} selesai! Jadwal diperbarui ke periode berikutnya.'),
@@ -104,9 +111,12 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
+            onPressed: () async {
+              if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+              if (!ctx.mounted) return;
               Navigator.pop(ctx);
               AppDataStore.instance.deleteReminder(item.id);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Pengingat "${item.title}" berhasil dihapus'),
@@ -373,6 +383,26 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
             automaticallyImplyLeading: !widget.isEmbedded,
             elevation: 0,
             actions: [
+              IconButton(
+                icon: const Icon(Icons.notifications_active_outlined),
+                tooltip: 'Tes Notifikasi Latar Belakang (5 detik)',
+                onPressed: () async {
+                  await LocalNotificationService.instance.scheduleDelayedTestNotification(
+                    seconds: 5,
+                    soundEnabled: AppDataStore.instance.soundEnabled,
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Notifikasi dijadwalkan 5 detik lagi! Tutup/minimize aplikasi untuk tes di latar belakang.',
+                      ),
+                      backgroundColor: AppColors.primary,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
               IconButton(
                 icon: const Icon(Icons.near_me_outlined),
                 tooltip: 'Cari Bengkel & Samsat',
