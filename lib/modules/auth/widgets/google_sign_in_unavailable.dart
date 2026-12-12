@@ -13,6 +13,13 @@ const String _googleWebClientId =
 
 bool _googleInitialized = false;
 
+Future<void> signOutGoogleIfInitialized() async {
+  if (!_googleInitialized) return;
+  try {
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {}
+}
+
 Future<void> _ensureGoogleInitialized() async {
   if (_googleInitialized) return;
   await GoogleSignIn.instance.initialize(

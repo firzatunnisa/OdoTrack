@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:image_picker/image_picker.dart';
 import 'about_page.dart';
 import '../auth/landing_page.dart';
+import '../auth/widgets/google_sign_in_unavailable.dart';
 import '../vehicle/vehicle_list_page.dart';
 import '../dashboard/nearby_locations_page.dart';
 import '../dashboard/reminder_page.dart';
@@ -255,6 +256,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
+              signOutGoogleIfInitialized();
               AppDataStore.instance.logoutUser();
               Navigator.pushAndRemoveUntil(
                 context,

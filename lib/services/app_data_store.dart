@@ -521,6 +521,9 @@ class AppDataStore extends ChangeNotifier {
         return null;
       }
       if (!regRes.isOffline) {
+        if (!loginRes.isOffline) {
+          return 'Email "$trimmedEmail" sudah terdaftar dengan password. Silakan masuk memakai email & password.';
+        }
         return regRes.errorMessage ?? 'Gagal masuk dengan Google.';
       }
     }
