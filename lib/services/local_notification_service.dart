@@ -59,6 +59,25 @@ class LocalNotificationService {
     }
   }
 
+  /// Tampilkan notifikasi cepat saat odometer mendekati target servis.
+  Future<void> showKmAlert({
+    required int id,
+    required String title,
+    required String body,
+    bool soundEnabled = true,
+  }) async {
+    if (kIsWeb) return;
+    if (!_initialized) await init();
+    final target = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 1));
+    await _scheduleExactOrInexact(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: target,
+      details: _details(soundEnabled: soundEnabled),
+    );
+  }
+
   /// Jadwalkan notifikasi uji coba beberapa detik dari sekarang (untuk tes latar belakang).
   Future<void> scheduleDelayedTestNotification({
     int seconds = 5,

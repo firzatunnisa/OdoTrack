@@ -6,7 +6,7 @@ import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/utils/formatters.dart';
 
 class AddReminderSheet extends StatefulWidget {
-  final Function(ReminderModel) onAdd;
+  final Future<bool> Function(ReminderModel) onAdd;
 
   const AddReminderSheet({super.key, required this.onAdd});
 
@@ -67,7 +67,7 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final vehicles = AppDataStore.instance.vehicles;
     if (vehicles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -132,8 +132,10 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
         isEnabled: true,
       );
 
-      widget.onAdd(newReminder);
-      Navigator.pop(context);
+      final saved = await widget.onAdd(newReminder);
+      if (saved && mounted) {
+        Navigator.pop(context);
+      }
     }
   }
 

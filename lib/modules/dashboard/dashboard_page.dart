@@ -670,6 +670,8 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                                 const SizedBox(height: 14),
                                 ElevatedButton.icon(
                                   onPressed: () async {
+                                    if (!await store.requireOnlineForWrite(context)) return;
+                                    if (!context.mounted) return;
                                     final newV = await Navigator.push<Map<String, dynamic>>(
                                       context,
                                       MaterialPageRoute(

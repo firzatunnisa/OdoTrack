@@ -16,15 +16,16 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   bool _isSubmitted = false;
   bool _obscurePassword = true;
 
-  void _handleReset() {
+  Future<void> _handleReset() async {
     if (_formKey.currentState!.validate()) {
       final email = _emailController.text.trim();
       final newPass = _newPasswordController.text.trim();
-      final ok = AppDataStore.instance.resetPassword(email, newPass);
-      if (!ok) {
+      final error = await AppDataStore.instance.resetPassword(email, newPass);
+      if (!mounted) return;
+      if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Email "$email" tidak terdaftar di perangkat ini.'),
+            content: Text(error),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),

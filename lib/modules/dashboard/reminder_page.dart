@@ -36,9 +36,9 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     super.dispose();
   }
 
-  Future<void> _addNewReminder(ReminderModel reminder) async {
-    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
-    if (!mounted) return;
+  Future<bool> _addNewReminder(ReminderModel reminder) async {
+    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return false;
+    if (!mounted) return false;
     AppDataStore.instance.addReminder(reminder);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -47,6 +47,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
         behavior: SnackBarBehavior.floating,
       ),
     );
+    return true;
   }
 
   Future<void> _toggleReminder(String id, bool val) async {
@@ -253,6 +254,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                       TextField(
                         controller: kmCtrl,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         decoration: InputDecoration(
                           labelText: 'Target Kilometer (KM)',
                           suffixText: 'KM',
@@ -279,7 +281,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           if (titleCtrl.text.trim().isEmpty) return;
 
                           // FR-15: Validasi tanggal jatuh tempo sudah lewat
@@ -294,21 +296,50 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                             }
                           }
 
+                          if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                          if (!ctx.mounted) return;
+
                           final newKm = int.tryParse(kmCtrl.text);
+                          final updatedKm = item.category != 'tax' ? (newKm ?? item.targetKm) : null;
+                          final updatedDate = item.category == 'tax' ? (selectedDate ?? item.dueDate) : null;
+
+                          String nextStatus = item.status;
+                          if (item.category != 'tax' && updatedKm != null) {
+                            final diff = updatedKm - (item.currentKm ?? 0);
+                            if (diff <= 200) {
+                              nextStatus = 'critical';
+                            } else if (diff <= 1000) {
+                              nextStatus = 'warning';
+                            } else {
+                              nextStatus = 'safe';
+                            }
+                          } else if (item.category == 'tax' && updatedDate != null) {
+                            final diffDays = updatedDate.difference(today).inDays;
+                            if (diffDays <= 1) {
+                              nextStatus = 'critical';
+                            } else if (diffDays <= 7) {
+                              nextStatus = 'warning';
+                            } else {
+                              nextStatus = 'safe';
+                            }
+                          }
+
                           Navigator.pop(ctx);
 
                           final updated = item.copyWith(
                             title: titleCtrl.text.trim(),
                             description: descCtrl.text.trim(),
-                            targetKm: item.category != 'tax' ? newKm ?? item.targetKm : null,
-                            dueDate: item.category == 'tax' ? selectedDate ?? item.dueDate : null,
+                            targetKm: updatedKm,
+                            dueDate: updatedDate,
+                            status: nextStatus,
                           );
 
                           AppDataStore.instance.updateReminder(updated);
 
+                          if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Pengingat "${titleCtrl.text}" berhasil diperbarui!'),
+                              content: Text('Pengingat "${titleCtrl.text.trim()}" berhasil diperbarui!'),
                               backgroundColor: AppColors.success,
                               behavior: SnackBarBehavior.floating,
                             ),

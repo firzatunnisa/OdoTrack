@@ -1,4 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -45,7 +47,13 @@ class DeviceRegistrationCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ValueListenableBuilder<AuthorizationStatus?>(
+          if (kIsWeb || defaultTargetPlatform != TargetPlatform.android)
+            Text(
+              'Notifikasi push FCM hanya aktif di perangkat Android.',
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+            )
+          else ...[
+            ValueListenableBuilder<AuthorizationStatus?>(
             valueListenable: notificationService.authorizationStatus,
             builder: (context, status, _) {
               return Text(
@@ -101,9 +109,10 @@ class DeviceRegistrationCard extends StatelessWidget {
                     label: const Text('Salin Installation ID'),
                   ),
                 ],
-              );
-            },
-          ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );

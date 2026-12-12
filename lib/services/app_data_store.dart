@@ -543,15 +543,36 @@ class AppDataStore extends ChangeNotifier {
     return entered == userPassword;
   }
 
-  bool resetPassword(String email, String newPassword) {
-    if (!verifyEmail(email)) return false;
+  Future<String?> resetPassword(String email, String newPassword) async {
+    final trimmedEmail = email.trim();
     final trimmedPass = newPassword.trim();
-    if (trimmedPass.length < 6) return false;
+    if (trimmedPass.length < 6) {
+      return 'Password baru minimal 6 karakter.';
+    }
+
+    if (await ApiService.instance.checkHealth()) {
+      final ok = await ApiService.instance.resetPassword(
+        email: trimmedEmail,
+        newPassword: trimmedPass,
+      );
+      if (!ok) {
+        return 'Email "$trimmedEmail" tidak terdaftar di server.';
+      }
+      if (trimmedEmail.toLowerCase() == userEmail.trim().toLowerCase()) {
+        userPassword = trimmedPass;
+        await _saveToPreferences();
+        notifyListeners();
+      }
+      return null;
+    }
+
+    if (!verifyEmail(trimmedEmail)) {
+      return 'Server offline dan email "$trimmedEmail" tidak terdaftar di perangkat ini.';
+    }
     userPassword = trimmedPass;
-    _saveToPreferences();
+    await _saveToPreferences();
     notifyListeners();
-    ApiService.instance.resetPassword(email: email.trim(), newPassword: trimmedPass);
-    return true;
+    return null;
   }
 
   /// Login offline: dipanggil setelah email & password cocok dengan akun
@@ -817,8 +838,24 @@ class AppDataStore extends ChangeNotifier {
             final diff = target - newKm;
             if (diff <= 200) {
               newStatus = 'critical';
+              if (notifService && _reminders[i].isEnabled) {
+                LocalNotificationService.instance.showKmAlert(
+                  id: 5000 + i,
+                  title: 'Segera Servis: ${_reminders[i].title}',
+                  body: '${updated.name}: sisa ${diff <= 0 ? 0 : diff} km lagi (target ${Formatters.number(target)} km).',
+                  soundEnabled: soundEnabled,
+                );
+              }
             } else if (diff <= 1000) {
               newStatus = 'warning';
+              if (notifService && _reminders[i].isEnabled && notifH7) {
+                LocalNotificationService.instance.showKmAlert(
+                  id: 5000 + i,
+                  title: 'Mendekati Servis: ${_reminders[i].title}',
+                  body: '${updated.name}: sisa $diff km lagi (target ${Formatters.number(target)} km).',
+                  soundEnabled: soundEnabled,
+                );
+              }
             } else {
               newStatus = 'safe';
             }
@@ -1068,16 +1105,22 @@ class AppDataStore extends ChangeNotifier {
   }
 
   Map<String, dynamic> calculateNextServiceEstimate(String vehicleId) {
+    if (_vehicles.isEmpty) {
+      return {
+        'targetKm': 0,
+        'targetDate': DateTime.now().add(const Duration(days: 90)),
+        'remainingKm': 0,
+        'remainingDays': 90,
+        'statusLabel': 'Belum Ada Data',
+        'statusBgColor': const Color(0xFFF1F5F9),
+        'statusTextColor': const Color(0xFF64748B),
+        'limitingFactor': '-',
+      };
+    }
+
     final v = _vehicles.firstWhere(
       (veh) => veh.id == vehicleId,
-      orElse: () => Vehicle(
-        id: '1',
-        name: 'Honda Scoopy',
-        type: 'Scoopy',
-        year: 2021,
-        plate: 'BA 4321 KZ',
-        odometer: 12450,
-      ),
+      orElse: () => _vehicles.first,
     );
 
     final vServices = _services.where((s) => s.vehicleId == vehicleId).toList();
