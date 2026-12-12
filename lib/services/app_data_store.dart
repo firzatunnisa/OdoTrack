@@ -487,6 +487,53 @@ class AppDataStore extends ChangeNotifier {
     return null;
   }
 
+  /// Masuk atau daftar cepat menggunakan akun Google ke backend PostgreSQL.
+  Future<String?> loginWithGoogle({
+    required String name,
+    required String email,
+  }) async {
+    final trimmedEmail = email.trim().toLowerCase();
+    final trimmedName = name.trim().isEmpty
+        ? trimmedEmail.split('@').first
+        : name.trim();
+    final googlePass = 'google_auth_$trimmedEmail';
+
+    if (await ApiService.instance.checkHealth()) {
+      final loginRes = await ApiService.instance.login(trimmedEmail, password: googlePass);
+      if (loginRes.isSuccess) {
+        _applyRemoteUser(loginRes.user!, googlePass);
+        await _saveToPreferences();
+        notifyListeners();
+        await _syncWithBackend();
+        return null;
+      }
+
+      // Jika belum terdaftar di server, daftarkan akun baru
+      final regRes = await ApiService.instance.register(
+        name: trimmedName,
+        email: trimmedEmail,
+        password: googlePass,
+      );
+      if (regRes.isSuccess) {
+        _applyRemoteUser(regRes.user!, googlePass);
+        await _saveToPreferences();
+        notifyListeners();
+        return null;
+      }
+      if (!regRes.isOffline) {
+        return regRes.errorMessage ?? 'Gagal masuk dengan Google.';
+      }
+    }
+
+    if (verifyEmail(trimmedEmail)) {
+      _loginOffline();
+      return null;
+    }
+
+    registerUser(name: trimmedName, email: trimmedEmail, password: googlePass);
+    return null;
+  }
+
   // --- USER PROFILE & AUTH SYNC ---
 
   void registerUser({

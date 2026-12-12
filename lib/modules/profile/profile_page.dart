@@ -77,8 +77,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: Icon(Icons.delete_outline, color: AppColors.error),
                   ),
                   title: const Text('Hapus Foto Profil', style: TextStyle(color: AppColors.error)),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
+                    if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
                     store.updateProfilePhoto(null);
                   },
                 ),
@@ -330,7 +331,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () {
+            onPressed: () async {
               final name = nameController.text.trim();
               if (name.length < 2 || !RegExp(r"^[a-zA-Z\s.'-]+$").hasMatch(name)) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -342,11 +343,14 @@ class _ProfilePageState extends State<ProfilePage> {
                 );
                 return;
               }
+              if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+              if (!ctx.mounted) return;
               final role = roleController.text.trim().isNotEmpty
                   ? roleController.text.trim()
                   : 'Pemilik Kendaraan Pribadi';
               store.updateProfile(name, role);
               Navigator.pop(ctx);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Profil berhasil diperbarui dan tersinkronisasi!'),

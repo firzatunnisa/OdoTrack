@@ -221,9 +221,9 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
         final statusTextColor = estimate['statusTextColor'] as Color;
         final limitingFactor = estimate['limitingFactor'] as String;
 
-        // FR-08: Check H-7 Service Notification flag
-        final bool isH7Urgent = remainingDays <= 7 && remainingDays >= 0;
-        final bool isKmUrgent = remainingKm <= 200 && remainingKm >= 0;
+        // FR-08: Check H-7 Service Notification flag (hanya jika sudah ada kendaraan)
+        final bool isH7Urgent = hasVehicles && remainingDays <= 7 && remainingDays >= 0;
+        final bool isKmUrgent = hasVehicles && remainingKm <= 200 && remainingKm >= 0;
 
         final lastOdo = records.isEmpty
             ? (AppDataStore.instance.activeVehicle?.odometer ?? 0)
