@@ -77,6 +77,28 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/locations', locationRoutes);
 
+// OpenAPI 3.0 Spec JSON untuk dokumentasi / import Postman
+app.get('/api/docs.json', (req, res) => {
+  res.json({
+    openapi: '3.0.0',
+    info: { title: 'OdoTrack REST API', version: '1.1.0' },
+    paths: {
+      '/api/health': { get: { summary: 'Health Check & PostgreSQL status' } },
+      '/api/auth/register': { post: { summary: 'Register user baru (bcrypt + JWT)' } },
+      '/api/auth/login': { post: { summary: 'Login user (bcrypt + JWT)' } },
+      '/api/auth/reset-password': { post: { summary: 'Reset password user' } },
+      '/api/vehicles': { get: { summary: 'Daftar motor user' }, post: { summary: 'Tambah/upsert motor' } },
+      '/api/services': { get: { summary: 'Riwayat servis (?vehicleId, ?search, ?limit, ?offset)' }, post: { summary: 'Catat servis baru' } },
+      '/api/reminders': { get: { summary: 'Daftar pengingat' }, post: { summary: 'Buat/update pengingat' } },
+      '/api/profile': { get: { summary: 'Profil & pengaturan' }, put: { summary: 'Update nama & peran' } },
+      '/api/profile/photo': { put: { summary: 'Upload/hapus foto profil' } },
+      '/api/locations': { get: { summary: 'Lokasi bengkel & Samsat terdekat (?lat, ?lng, ?category)' } },
+      '/api/notifications/register-device': { post: { summary: 'Daftarkan token FCM perangkat' } },
+      '/api/notifications/due': { get: { summary: 'Cek pengingat H-30/H-7/H-1 jatuh tempo' } },
+    },
+  });
+});
+
 // Optional visual docs route if needed
 app.use('/docs', express.static(path.join(__dirname, 'public')));
 
