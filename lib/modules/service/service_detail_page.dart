@@ -80,10 +80,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       child: SizedBox(
                         height: 44,
                         child: ElevatedButton(
-                          onPressed: () {
+                          onPressed: () async {
+                            if (!await AppDataStore.instance.requireOnlineForWrite(context)) return;
+                            if (!dialogContext.mounted) return;
                             AppDataStore.instance.deleteService(_currentRecord.id);
                             Navigator.pop(dialogContext);
-                            _showDeleteSuccess(context);
+                            if (!mounted) return;
+                            _showDeleteSuccess(this.context);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.error,
