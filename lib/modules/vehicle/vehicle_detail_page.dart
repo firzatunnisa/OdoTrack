@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:odotrack/modules/vehicle/add_vehicle_page.dart';
 import 'package:odotrack/theme/app_colors.dart';
 import 'package:odotrack/services/app_data_store.dart';
@@ -55,6 +56,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                 TextFormField(
                   controller: odometerController,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: Colors.grey.shade50,
