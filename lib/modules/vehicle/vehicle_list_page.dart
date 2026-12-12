@@ -31,7 +31,9 @@ class _VehicleListPageState extends State<VehicleListPage> {
           backgroundColor: AppColors.primaryLight,
           appBar: AppBar(
             backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
             elevation: 0,
+            toolbarHeight: 56,
             automaticallyImplyLeading: !widget.isEmbedded,
             title: const Text(
               'Daftar Kendaraan',
@@ -42,6 +44,43 @@ class _VehicleListPageState extends State<VehicleListPage> {
               ),
             ),
             centerTitle: false,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(48),
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Kelola daftar & status motor aktifmu',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${vehicles.length} Motor',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           body: Stack(
             children: [
@@ -88,14 +127,19 @@ class _VehicleListPageState extends State<VehicleListPage> {
                         ),
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 100),
-                      itemCount: vehicles.length,
-                      itemBuilder: (context, index) {
-                        final vehicle = vehicles[index];
-                        final isCurrentlyActive = vehicle.id == activeId;
-                        return _buildVehicleCard(vehicle, index, allPlates, isCurrentlyActive);
-                      },
+                  : RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () => AppDataStore.instance.refreshFromBackend(),
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 100),
+                        itemCount: vehicles.length,
+                        itemBuilder: (context, index) {
+                          final vehicle = vehicles[index];
+                          final isCurrentlyActive = vehicle.id == activeId;
+                          return _buildVehicleCard(vehicle, index, allPlates, isCurrentlyActive);
+                        },
+                      ),
                     ),
               Positioned(
                 bottom: 20,
