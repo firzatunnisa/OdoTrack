@@ -847,19 +847,79 @@ class AppDataStore extends ChangeNotifier {
     return _services.where((s) => s.vehicleId == vehicleId).toList();
   }
 
+  /// Validasi kilometer servis berdasarkan urutan tanggal.
+  ///
+  /// Servis boleh dicatat di tanggal yang sudah lewat, jadi kilometer tidak
+  /// dibandingkan dengan odometer saat ini, melainkan dengan servis lain:
+  /// - tidak boleh lebih kecil dari servis di tanggal sebelumnya,
+  /// - tidak boleh lebih besar dari servis di tanggal sesudahnya,
+  /// - servis baru bertanggal hari ini tetap tidak boleh di bawah odometer.
+  /// Mengembalikan pesan error, atau null jika valid.
+  String? validateServiceKilometer({
+    required String vehicleId,
+    required DateTime tanggal,
+    required int kilometer,
+    String? excludeServiceId,
+  }) {
+    final day = DateTime(tanggal.year, tanggal.month, tanggal.day);
+    int? prevKm;
+    int? nextKm;
+    for (final s in _services) {
+      if (s.vehicleId != vehicleId || s.id == excludeServiceId) continue;
+      final sDay = DateTime(s.tanggal.year, s.tanggal.month, s.tanggal.day);
+      if (sDay.isBefore(day)) {
+        if (prevKm == null || s.kilometer > prevKm) prevKm = s.kilometer;
+      } else if (sDay.isAfter(day)) {
+        if (nextKm == null || s.kilometer < nextKm) nextKm = s.kilometer;
+      }
+    }
+
+    if (prevKm != null && nextKm != null && (kilometer < prevKm || kilometer > nextKm)) {
+      return 'Untuk tanggal ini, kilometer harus antara ${Formatters.number(prevKm)} dan ${Formatters.number(nextKm)} km.';
+    }
+    if (prevKm != null && kilometer < prevKm) {
+      return 'Kilometer tidak boleh lebih kecil dari servis sebelumnya (${Formatters.number(prevKm)} km).';
+    }
+    if (nextKm != null && kilometer > nextKm) {
+      return 'Kilometer tidak boleh lebih besar dari servis sesudahnya (${Formatters.number(nextKm)} km).';
+    }
+
+    final now = DateTime.now();
+    final isToday = day == DateTime(now.year, now.month, now.day);
+    if (excludeServiceId == null && isToday) {
+      final vIdx = _vehicles.indexWhere((v) => v.id == vehicleId);
+      if (vIdx != -1 && kilometer < _vehicles[vIdx].odometer) {
+        return 'Kilometer tidak boleh lebih kecil dari odometer saat ini (${Formatters.number(_vehicles[vIdx].odometer)} km).';
+      }
+    }
+    return null;
+  }
+
+  /// Menyesuaikan odometer dan tanggal servis terakhir kendaraan setelah
+  /// riwayat servis berubah. Odometer tidak pernah mundur, dan tanggal servis
+  /// terakhir selalu diambil dari servis yang paling baru.
+  void _refreshVehicleServiceInfo(String vehicleId, {int? kilometer}) {
+    final vIdx = _vehicles.indexWhere((v) => v.id == vehicleId);
+    if (vIdx == -1) return;
+    final currentV = _vehicles[vIdx];
+
+    DateTime? latestDate;
+    for (final s in _services) {
+      if (s.vehicleId != vehicleId) continue;
+      if (latestDate == null || s.tanggal.isAfter(latestDate)) latestDate = s.tanggal;
+    }
+
+    final newOdo = kilometer != null && kilometer > currentV.odometer ? kilometer : currentV.odometer;
+    _vehicles[vIdx] = currentV.copyWith(
+      odometer: newOdo,
+      lastServiceDate: latestDate,
+      lastUpdatedDate: DateTime.now(),
+    );
+  }
+
   void addService(ServiceRecord record) {
     _services.insert(0, record);
-
-    final vIdx = _vehicles.indexWhere((v) => v.id == record.vehicleId);
-    if (vIdx != -1) {
-      final currentV = _vehicles[vIdx];
-      final newOdo = record.kilometer > currentV.odometer ? record.kilometer : currentV.odometer;
-      _vehicles[vIdx] = currentV.copyWith(
-        odometer: newOdo,
-        lastServiceDate: record.tanggal,
-        lastUpdatedDate: DateTime.now(),
-      );
-    }
+    _refreshVehicleServiceInfo(record.vehicleId, kilometer: record.kilometer);
     _saveToPreferences();
     notifyListeners();
 
@@ -875,6 +935,7 @@ class AppDataStore extends ChangeNotifier {
     final idx = _services.indexWhere((s) => s.id == record.id);
     if (idx != -1) {
       _services[idx] = record;
+      _refreshVehicleServiceInfo(record.vehicleId, kilometer: record.kilometer);
       _saveToPreferences();
       notifyListeners();
 
@@ -888,7 +949,10 @@ class AppDataStore extends ChangeNotifier {
   }
 
   void deleteService(String id) {
+    final idx = _services.indexWhere((s) => s.id == id);
+    final vehicleId = idx != -1 ? _services[idx].vehicleId : null;
     _services.removeWhere((s) => s.id == id);
+    if (vehicleId != null) _refreshVehicleServiceInfo(vehicleId);
     _saveToPreferences();
     notifyListeners();
 
