@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 import '../modules/dashboard/models/reminder_model.dart';
+import '../modules/vehicle/vehicle_model.dart';
 
 class LocalNotificationService {
   LocalNotificationService._internal();
@@ -42,6 +43,7 @@ class LocalNotificationService {
 
   Future<void> syncScheduledNotifications({
     required List<ReminderModel> reminders,
+    List<Vehicle> vehicles = const [],
     required bool notifService,
     required bool notifTax,
     required bool notifH30,
@@ -55,6 +57,7 @@ class LocalNotificationService {
       final now = DateTime.now();
       int notifId = 100;
 
+      // 1. Pengingat Pajak & Servis manual
       for (final r in reminders) {
         if (!r.isEnabled) continue;
         if (r.category == 'tax' && !notifTax) continue;
@@ -81,6 +84,40 @@ class LocalNotificationService {
                 id: notifId++,
                 title: '${r.title} (H-${entry.key})',
                 body: '${r.vehicleName}: jatuh tempo dalam ${entry.key} hari.',
+                scheduledDate: tz.TZDateTime.from(scheduleDate, tz.local),
+                notificationDetails: _details(soundEnabled: soundEnabled),
+                androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              );
+            }
+          }
+        }
+      }
+
+      // 2. Estimasi servis berkala otomatis (lastServiceDate + 90 hari)
+      if (notifService) {
+        for (final v in vehicles) {
+          if (!v.isActive || v.lastServiceDate == null) continue;
+          final targetDate = v.lastServiceDate!.add(const Duration(days: 90));
+          final offsets = <int, bool>{
+            30: notifH30,
+            7: notifH7,
+            1: notifH1,
+          };
+          for (final entry in offsets.entries) {
+            if (!entry.value) continue;
+            final scheduleDate = DateTime(
+              targetDate.year,
+              targetDate.month,
+              targetDate.day,
+              8,
+              0,
+            ).subtract(Duration(days: entry.key));
+
+            if (scheduleDate.isAfter(now)) {
+              await _plugin.zonedSchedule(
+                id: notifId++,
+                title: 'Estimasi Servis ${v.name} (H-${entry.key})',
+                body: 'Jadwal servis berkala ${v.name} (${v.plate}) tersisa ${entry.key} hari.',
                 scheduledDate: tz.TZDateTime.from(scheduleDate, tz.local),
                 notificationDetails: _details(soundEnabled: soundEnabled),
                 androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
