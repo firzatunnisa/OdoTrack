@@ -385,17 +385,16 @@ class _AddServicePageState extends State<AddServicePage> {
       return;
     }
 
-    final selectedVehicle = vehicles.firstWhere(
-      (v) => v.id == _selectedVehicleId,
-      orElse: () => vehicles.first,
+    // FR-14: Validasi kilometer sesuai urutan tanggal servis, sehingga servis
+    // lama tetap bisa dicatat dengan kilometer saat servis itu dilakukan.
+    final kmError = AppDataStore.instance.validateServiceKilometer(
+      vehicleId: _selectedVehicleId,
+      tanggal: _selectedDate,
+      kilometer: km,
+      excludeServiceId: widget.existingRecord?.id,
     );
-    final minOdometer = selectedVehicle.odometer;
-
-    // FR-14: Validasi kilometer tidak boleh lebih kecil dari odometer kendaraan terpilih
-    if (!isEdit && km < minOdometer) {
-      setState(() {
-        _kmErrorText = 'Kilometer tidak boleh lebih kecil dari odometer saat ini (${Formatters.number(minOdometer)} km).';
-      });
+    if (kmError != null) {
+      setState(() => _kmErrorText = kmError);
       return;
     }
 

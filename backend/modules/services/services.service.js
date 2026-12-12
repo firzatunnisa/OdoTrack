@@ -7,6 +7,57 @@ function isFutureDate(dateObj) {
   return dateObj.getTime() > today.getTime();
 }
 
+function toDateString(dateObj) {
+  return dateObj.toISOString().slice(0, 10);
+}
+
+function todayString() {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${mm}-${dd}`;
+}
+
+function badRequest(message) {
+  const err = new Error(message);
+  err.statusCode = 400;
+  return err;
+}
+
+// Kilometer servis dicek terhadap servis lain berdasarkan urutan tanggal,
+// sehingga servis lama tetap bisa dicatat dengan kilometer saat itu.
+async function checkKilometerChronology(vehicleId, dateStr, km, excludeId) {
+  const res = await db.query(
+    `SELECT
+       MAX(kilometer) FILTER (WHERE tanggal < $2::date) AS prev_km,
+       MIN(kilometer) FILTER (WHERE tanggal > $2::date) AS next_km
+     FROM services
+     WHERE vehicle_id = $1 AND ($3::text IS NULL OR id <> $3);`,
+    [vehicleId, dateStr, excludeId || null]
+  );
+  const prevKm = res.rows[0].prev_km;
+  const nextKm = res.rows[0].next_km;
+  if (prevKm !== null && km < prevKm) {
+    throw badRequest(`Kilometer (${km} km) tidak boleh lebih kecil dari servis sebelumnya (${prevKm} km)!`);
+  }
+  if (nextKm !== null && km > nextKm) {
+    throw badRequest(`Kilometer (${km} km) tidak boleh lebih besar dari servis sesudahnya (${nextKm} km)!`);
+  }
+}
+
+// Odometer tidak pernah mundur, dan tanggal servis terakhir diambil dari
+// servis yang paling baru, bukan dari servis yang terakhir diinput.
+async function refreshVehicleServiceInfo(vehicleId, userId, km) {
+  await db.query(
+    `UPDATE vehicles SET
+       odometer = GREATEST(odometer, COALESCE($1, odometer)),
+       last_service_date = (SELECT MAX(tanggal) FROM services WHERE vehicle_id = $2),
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = $2 AND user_id = $3;`,
+    [km ?? null, vehicleId, userId]
+  );
+}
+
 async function listServices({ userId, vehicleId, search, limit, offset }) {
   let query = `
     SELECT s.id, s.vehicle_id, s.jenis_servis,
@@ -76,12 +127,12 @@ async function createService(userId, data) {
     err.statusCode = 404;
     throw err;
   }
-  if (parsedKm < vRes.rows[0].odometer) {
-    const err = new Error(
+  const dateStr = tanggal ? toDateString(parsedDate) : todayString();
+  await checkKilometerChronology(vId, dateStr, parsedKm, serviceId);
+  if (dateStr === todayString() && parsedKm < vRes.rows[0].odometer) {
+    throw badRequest(
       `Kilometer (${parsedKm} km) tidak boleh lebih kecil dari odometer kendaraan saat ini (${vRes.rows[0].odometer} km)!`
     );
-    err.statusCode = 400;
-    throw err;
   }
 
   const storedNotaPath = saveBase64Image(notaImagePath, 'nota');
@@ -101,21 +152,14 @@ async function createService(userId, data) {
     serviceId,
     vId,
     jenisServis.trim(),
-    parsedDate,
+    dateStr,
     parsedKm,
     parsedBiaya,
     catatan?.trim() || '',
     storedNotaPath,
   ]);
 
-  await db.query(
-    `UPDATE vehicles SET
-       odometer = GREATEST(odometer, $1),
-       last_service_date = $2,
-       updated_at = CURRENT_TIMESTAMP
-     WHERE id = $3 AND user_id = $4;`,
-    [parsedKm, parsedDate, vId, userId]
-  );
+  await refreshVehicleServiceInfo(vId, userId, parsedKm);
 
   return result.rows[0];
 }
@@ -138,6 +182,19 @@ async function updateService(id, userId, data) {
     err.statusCode = 400;
     throw err;
   }
+
+  const existing = await db.query(
+    `SELECT s.vehicle_id, TO_CHAR(s.tanggal, 'YYYY-MM-DD') AS tanggal, s.kilometer
+     FROM services s JOIN vehicles v ON s.vehicle_id = v.id
+     WHERE s.id = $1 AND v.user_id = $2 LIMIT 1;`,
+    [id, userId]
+  );
+  if (existing.rows.length === 0) return null;
+  const current = existing.rows[0];
+  const newDateStr = parsedDate ? toDateString(parsedDate) : current.tanggal;
+  const newKm = kilometer !== undefined ? parseInt(kilometer, 10) : current.kilometer;
+  await checkKilometerChronology(current.vehicle_id, newDateStr, newKm, id);
+
   const storedNotaPath = notaImagePath !== undefined ? saveBase64Image(notaImagePath, 'nota') : null;
 
   const query = `
@@ -154,7 +211,7 @@ async function updateService(id, userId, data) {
   `;
   const values = [
     jenisServis ? jenisServis.trim() : null,
-    parsedDate,
+    parsedDate ? newDateStr : null,
     kilometer !== undefined ? parseInt(kilometer, 10) : null,
     biaya !== undefined ? parseInt(biaya, 10) : null,
     catatan !== undefined ? catatan.trim() : null,
@@ -163,16 +220,23 @@ async function updateService(id, userId, data) {
     userId,
   ];
   const result = await db.query(query, values);
+  if (result.rows[0]) {
+    await refreshVehicleServiceInfo(current.vehicle_id, userId, newKm);
+  }
   return result.rows[0] || null;
 }
 
 async function removeService(id, userId) {
-  await db.query(
+  const deleted = await db.query(
     `DELETE FROM services s
      USING vehicles v
-     WHERE s.vehicle_id = v.id AND s.id = $1 AND v.user_id = $2;`,
+     WHERE s.vehicle_id = v.id AND s.id = $1 AND v.user_id = $2
+     RETURNING s.vehicle_id;`,
     [id, userId]
   );
+  if (deleted.rows[0]) {
+    await refreshVehicleServiceInfo(deleted.rows[0].vehicle_id, userId, null);
+  }
 }
 
 module.exports = { listServices, createService, updateService, removeService };
