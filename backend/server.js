@@ -63,7 +63,24 @@ app.get(['/api/health', '/api/healt'], async (req, res) => {
   }
 });
 
+let initPromise = null;
+function ensureDbInitialized() {
+  if (!initPromise) {
+    initPromise = db.initTables().catch((err) => {
+      initPromise = null;
+      console.warn('[PostgreSQL] Peringatan koneksi database:', err.message);
+    });
+  }
+  return initPromise;
+}
+
 ensureUploadsDir();
+app.use(async (req, res, next) => {
+  if (req.path !== '/' && !req.path.startsWith('/docs')) {
+    await ensureDbInitialized();
+  }
+  next();
+});
 app.use('/uploads', express.static(UPLOADS_DIR));
 app.use('/api/auth', authRoutes);
 app.use('/api/vehicles', vehicleRoutes);
@@ -112,16 +129,16 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, async () => {
-  console.log(`=======================================================`);
-  console.log(`🚀 OdoTrack REST API berjalan di http://localhost:${PORT}`);
-  console.log(`📦 Database: PostgreSQL (Port ${process.env.DB_PORT || 5433}, DB: ${process.env.DB_NAME || 'odotrack'})`);
-  console.log(`=======================================================`);
+if (require.main === module) {
+  app.listen(PORT, async () => {
+    console.log(`=======================================================`);
+    console.log(`🚀 OdoTrack REST API berjalan di http://localhost:${PORT}`);
+    console.log(`📦 Database: PostgreSQL (Port ${process.env.DB_PORT || 5433}, DB: ${process.env.DB_NAME || 'odotrack'})`);
+    console.log(`=======================================================`);
 
-  try {
-    await db.initTables();
+    await ensureDbInitialized();
     notificationScheduler.start();
-  } catch (err) {
-    console.warn('[PostgreSQL] Peringatan koneksi database:', err.message);
-  }
-});
+  });
+}
+
+module.exports = app;
