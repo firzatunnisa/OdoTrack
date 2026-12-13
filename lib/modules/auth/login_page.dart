@@ -310,12 +310,15 @@ class _LoginPageState extends State<LoginPage> {
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  const Text(
-                                    'Lanjutkan dengan Google',
-                                    style: TextStyle(
-                                      color: Color(0xFF334155),
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
+                                  const Flexible(
+                                    child: Text(
+                                      'Lanjutkan dengan Google',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Color(0xFF334155),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -330,8 +333,9 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 24),
 
                   Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
                           'Belum punya akun? ',

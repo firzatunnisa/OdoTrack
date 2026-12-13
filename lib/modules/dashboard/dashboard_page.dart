@@ -574,7 +574,11 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              store.isBackendConnected ? 'Online' : 'Offline (Hanya Baca)',
+                              store.isBackendConnected
+                                  ? 'Online'
+                                  : (store.pendingSyncCount > 0
+                                      ? 'Offline (${store.pendingSyncCount} antre)'
+                                      : 'Mode Offline (Lokal)'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,

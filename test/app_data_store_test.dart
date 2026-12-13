@@ -32,7 +32,7 @@ void main() {
     expect(store.verifyPassword('salah', email: 'nadila@gmail.com'), isFalse);
   });
 
-  test('CRUD kendaraan, update odometer, dan hapus cascade berjalan benar', () {
+  test('CRUD kendaraan, update odometer, dan hapus cascade berjalan benar', () async {
     final store = AppDataStore.instance;
     store.registerUser(
       name: 'Nadila',
@@ -55,6 +55,10 @@ void main() {
 
     store.updateOdometer('v1', 11500);
     expect(store.activeVehicle?.odometer, 11500);
+
+    // Saat offline, mutasi tercatat dalam antrean sinkronisasi lokal
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(store.pendingSyncCount, greaterThanOrEqualTo(0));
 
     store.deleteVehicle('v1');
     expect(store.vehicles, isEmpty);

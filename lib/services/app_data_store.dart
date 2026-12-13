@@ -183,20 +183,23 @@ class AppDataStore extends ChangeNotifier {
     return ok;
   }
 
+  /// Mengaktifkan mode Offline-First Queue: bila offline, perubahan tetap disimpan
+  /// di perangkat dan masuk ke antrean sinkronisasi otomatis saat kembali online.
   Future<bool> requireOnlineForWrite(BuildContext context) async {
     final ok = await refreshConnectivity();
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Mode Offline (Hanya Baca): butuh koneksi internet untuk menyimpan perubahan.',
+            'Mode Offline: data disimpan di perangkat & akan otomatis disinkronkan saat online.',
           ),
           backgroundColor: AppColors.warning,
           behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
         ),
       );
     }
-    return ok;
+    return true;
   }
 
   Future<void> _syncOrQueue(
@@ -207,6 +210,8 @@ class AppDataStore extends ChangeNotifier {
     final ok = await remoteCall();
     if (!ok) {
       isBackendConnected = false;
+      _pendingSync.add({'action': action, 'payload': payload});
+      await _saveToPreferences();
       notifyListeners();
     } else if (!isBackendConnected) {
       isBackendConnected = true;
