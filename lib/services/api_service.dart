@@ -9,10 +9,14 @@ class ApiService {
   static final ApiService instance = ApiService._internal();
   ApiService._internal();
 
+  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   /// Menentukan URL backend:
-  /// - Web / Desktop: http://localhost:3000/api
+  /// - Produksi / Vercel: --dart-define=API_BASE_URL=https://.../api
+  /// - Web / Desktop lokal: http://localhost:3000/api
   /// - Android Emulator: http://10.0.2.2:3000/api
   static String get defaultBaseUrl {
+    if (_envApiBaseUrl.isNotEmpty) return _envApiBaseUrl;
     if (kIsWeb) return 'http://localhost:3000/api';
     return defaultTargetPlatform == TargetPlatform.android
         ? 'http://10.0.2.2:3000/api'
