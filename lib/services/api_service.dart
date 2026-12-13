@@ -11,11 +11,13 @@ class ApiService {
 
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
+  static const String productionApiUrl = 'https://odotrack-backend.vercel.app/api';
+
   static String get defaultBaseUrl {
     if (_envApiBaseUrl.isNotEmpty) return _envApiBaseUrl;
     if (kIsWeb) return 'http://localhost:3000/api';
     return defaultTargetPlatform == TargetPlatform.android
-        ? 'http://10.0.2.2:3000/api'
+        ? productionApiUrl
         : 'http://localhost:3000/api';
   }
 
@@ -33,6 +35,7 @@ class ApiService {
   Future<bool> checkHealth() async {
     final candidateUrls = [
       baseUrl,
+      productionApiUrl,
       'http://localhost:3000/api',
       'http://192.168.1.4:3000/api',
       'http://10.44.55.223:3000/api',
