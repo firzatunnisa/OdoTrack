@@ -16,6 +16,15 @@ Aplikasi mobile **OdoTrack** untuk manajemen servis berkala, pemantauan odometer
 
 ---
 
+## Live Deployment
+
+- **Aplikasi Web (Vercel):** https://odotrack-web.vercel.app
+- **Backend REST API (Vercel):** https://odotrack-backend.vercel.app
+- **Health Check:** https://odotrack-backend.vercel.app/api/health
+- **Dokumentasi API:** https://odotrack-backend.vercel.app/docs
+
+---
+
 ## Fitur Utama
 
 - **Autentikasi & Akun**
