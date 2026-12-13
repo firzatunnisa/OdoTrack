@@ -63,7 +63,6 @@ app.get(['/api/health', '/api/healt'], async (req, res) => {
   }
 });
 
-// Ensure DB schema is initialized before handling API requests (important for serverless)
 let dbInitPromise = null;
 function ensureDbInitialized() {
   if (!dbInitPromise) {
@@ -131,7 +130,6 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start Server (hanya saat dijalankan langsung dengan node server.js, bukan serverless Vercel)
 if (require.main === module) {
   app.listen(PORT, async () => {
     console.log(`=======================================================`);

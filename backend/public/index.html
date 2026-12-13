@@ -131,7 +131,6 @@
       letter-spacing: 0.5px;
     }
 
-    /* Tabs */
     .tabs-nav {
       display: flex;
       gap: 10px;
@@ -163,7 +162,6 @@
       display: block;
     }
 
-    /* Card Panels */
     .panel {
       background: var(--card);
       border-radius: 18px;
@@ -213,7 +211,6 @@
       background: #CBD5E1;
     }
 
-    /* Tables */
     .table-container {
       overflow-x: auto;
       border-radius: 12px;
@@ -255,7 +252,6 @@
     .badge-danger { background: #FEE2E2; color: #B91C1C; }
     .badge-primary { background: #EEF2FF; color: #4338CA; }
 
-    /* API Explorer */
     .api-card {
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -311,7 +307,6 @@
       margin-top: 12px;
     }
 
-    /* Comparison section */
     .compare-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -379,7 +374,7 @@
   </header>
 
   <div class="container">
-    <!-- Stat Cards -->
+
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-icon" style="background:#EEF2FF; color:#4F46E5;">🏍️</div>
@@ -411,14 +406,12 @@
       </div>
     </div>
 
-    <!-- Navigation Tabs -->
     <div class="tabs-nav">
       <button class="tab-btn active" onclick="switchTab('tab-db')">🗄️ Database PostgreSQL</button>
       <button class="tab-btn" onclick="switchTab('tab-api')">⚡ Test API Endpoints</button>
       <button class="tab-btn" onclick="switchTab('tab-compare')">⚖️ PostgreSQL vs MySQL</button>
     </div>
 
-    <!-- TAB 1: DATABASE VIEWER -->
     <div id="tab-db" class="tab-content active">
       <div class="panel">
         <div class="panel-header">
@@ -500,7 +493,6 @@
       </div>
     </div>
 
-    <!-- TAB 2: INTERACTIVE API EXPLORER -->
     <div id="tab-api" class="tab-content">
       <div class="panel">
         <div class="panel-header">
@@ -510,7 +502,6 @@
           Setiap endpoint di bawah ini dapat diuji coba langsung. Klik tombol <strong>Test Request</strong> untuk melihat respon JSON real-time dari backend Node.js dan database PostgreSQL.
         </p>
 
-        <!-- API 1 -->
         <div class="api-card">
           <div class="api-head" onclick="toggleApi('api-1')">
             <div>
@@ -526,7 +517,6 @@
           </div>
         </div>
 
-        <!-- API 2 -->
         <div class="api-card">
           <div class="api-head" onclick="toggleApi('api-2')">
             <div>
@@ -542,7 +532,6 @@
           </div>
         </div>
 
-        <!-- API 3 -->
         <div class="api-card">
           <div class="api-head" onclick="toggleApi('api-3')">
             <div>
@@ -558,7 +547,6 @@
           </div>
         </div>
 
-        <!-- API 4 -->
         <div class="api-card">
           <div class="api-head" onclick="toggleApi('api-4')">
             <div>
@@ -574,7 +562,6 @@
           </div>
         </div>
 
-        <!-- API 5 -->
         <div class="api-card">
           <div class="api-head" onclick="toggleApi('api-5')">
             <div>
@@ -592,7 +579,6 @@
       </div>
     </div>
 
-    <!-- TAB 3: POSTGRESQL VS MYSQL -->
     <div id="tab-compare" class="tab-content">
       <div class="panel">
         <div class="panel-header">
@@ -603,7 +589,7 @@
         </p>
 
         <div class="compare-grid">
-          <!-- PostgreSQL -->
+
           <div class="compare-card winner">
             <span class="winner-tag">★ PILIHAN TERBAIK ODOTRACK</span>
             <h3 style="font-size:18px; color:var(--primary); margin-bottom:4px;">🐘 PostgreSQL</h3>
@@ -642,7 +628,6 @@
             </ul>
           </div>
 
-          <!-- MySQL -->
           <div class="compare-card">
             <h3 style="font-size:18px; color:#334155; margin-bottom:4px;">🐬 MySQL</h3>
             <p style="font-size:13px; color:var(--text-muted);">Database relasional web generasi awal (XAMPP)</p>
@@ -717,7 +702,7 @@
     }
 
     async function loadData() {
-      // 1. Vehicles
+
       try {
         const res = await fetch('/api/vehicles');
         const json = await res.json();
@@ -741,7 +726,6 @@
         console.error(e);
       }
 
-      // 2. Services
       try {
         const res = await fetch('/api/services');
         const json = await res.json();
@@ -763,7 +747,6 @@
         console.error(e);
       }
 
-      // 3. Reminders
       try {
         const res = await fetch('/api/reminders');
         const json = await res.json();
@@ -787,8 +770,7 @@
       }
     }
 
-    // Auto load on start
     loadData();
-  </script>
+</script>
 </body>
 </html>

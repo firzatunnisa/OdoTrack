@@ -1,9 +1,3 @@
--- ============================================================
--- OdoTrack PostgreSQL Database Schema
--- Aplikasi Manajemen Servis dan Pengingat Pajak Sepeda Motor
--- ============================================================
-
--- 1. Tabel Pengguna (Users)
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(50) PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -15,7 +9,6 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Tabel Kendaraan (Vehicles)
 CREATE TABLE IF NOT EXISTS vehicles (
     id VARCHAR(50) PRIMARY KEY,
     user_id VARCHAR(50) REFERENCES users(id) ON DELETE CASCADE,
@@ -32,7 +25,6 @@ CREATE TABLE IF NOT EXISTS vehicles (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Tabel Riwayat Servis (Services)
 CREATE TABLE IF NOT EXISTS services (
     id VARCHAR(50) PRIMARY KEY,
     vehicle_id VARCHAR(50) REFERENCES vehicles(id) ON DELETE CASCADE,
@@ -45,7 +37,6 @@ CREATE TABLE IF NOT EXISTS services (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 4. Tabel Pengingat (Reminders)
 CREATE TABLE IF NOT EXISTS reminders (
     id VARCHAR(50) PRIMARY KEY,
     vehicle_id VARCHAR(50) REFERENCES vehicles(id) ON DELETE CASCADE,
@@ -60,7 +51,6 @@ CREATE TABLE IF NOT EXISTS reminders (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. Tabel Pengaturan Notifikasi (Notification Settings)
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id VARCHAR(50) PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     notif_service BOOLEAN DEFAULT TRUE,
@@ -71,5 +61,3 @@ CREATE TABLE IF NOT EXISTS user_settings (
     sound_enabled BOOLEAN DEFAULT TRUE,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
-
--- Tidak ada akun atau data contoh: pengguna mendaftar sendiri lewat aplikasi.

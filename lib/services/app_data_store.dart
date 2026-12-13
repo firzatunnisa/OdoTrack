@@ -183,8 +183,6 @@ class AppDataStore extends ChangeNotifier {
     return ok;
   }
 
-  /// Mengaktifkan mode Offline-First Queue: bila offline, perubahan tetap disimpan
-  /// di perangkat dan masuk ke antrean sinkronisasi otomatis saat kembali online.
   Future<bool> requireOnlineForWrite(BuildContext context) async {
     final ok = await refreshConnectivity();
     if (!ok && context.mounted) {

@@ -56,7 +56,6 @@ void main() {
     store.updateOdometer('v1', 11500);
     expect(store.activeVehicle?.odometer, 11500);
 
-    // Saat offline, mutasi tercatat dalam antrean sinkronisasi lokal
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(store.pendingSyncCount, greaterThanOrEqualTo(0));
 
