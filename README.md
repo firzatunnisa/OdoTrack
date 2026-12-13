@@ -1,17 +1,121 @@
-# odotrack
+# OdoTrack
 
-A new Flutter project.
+Aplikasi mobile **OdoTrack** untuk manajemen servis berkala, pemantauan odometer, dan pengingat pajak kendaraan sepeda motor berbasis **Flutter**, **Node.js (Express)**, dan **PostgreSQL**.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## Tim Pengembang
 
-A few resources to get you started if this is your first Flutter project:
+- **Loudysa Azisvi** (`loudysaazisvi`)
+- **Firzatunnisa** (`firzatunnisa`)
+- **Nadila Lailany Numai** (`NadilaLailany`)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+> Tugas Besar Mata Kuliah Pemrograman Mobile — Departemen Sistem Informasi, Fakultas Teknologi Informasi, Universitas Andalas.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+---
+
+## Fitur Utama
+
+- **Autentikasi & Akun**
+  - Registrasi & Login dengan enkripsi password (`bcryptjs`) dan token `JWT`.
+  - Validasi email pendaftaran, fitur Lupa Password, serta **Google Sign-In** (Android & Web).
+  - Pengaturan profil lengkap dengan upload, *zoom/pan*, dan konfirmasi foto profil.
+- **Manajemen Kendaraan**
+  - Tambah, ubah, dan hapus data motor beserta foto motor dan validasi plat nomor Indonesia.
+  - Update odometer (dengan validasi nilai lebih besar dari odometer sebelumnya) dan deteksi otomatis status kendaraan tidak aktif (`> 60 hari`).
+- **Riwayat Servis & Estimasi Servis Berkala**
+  - Pencatatan riwayat servis beserta foto nota dan validasi kilometer berurutan sesuai tanggal.
+  - Perhitungan otomatis estimasi servis berikutnya (`+2.000 km` atau `+3 bulan`).
+- **Pengingat & Notifikasi**
+  - Pengingat servis berkala dan pajak/STNK dengan kategori **H-30**, **H-7**, dan **H-1**.
+  - **Notifikasi Lokal Android** terjadwal di latar belakang (`flutter_local_notifications`, tetap aktif walau offline) dan **Push Notification (FCM)** lengkap dengan panel *Status Perangkat FCM*.
+- **Peta Interaktif Bengkel & Samsat Terdekat**
+  - Menampilkan peta interaktif (`flutter_map`) dengan posisi GPS *real-time* (`geolocator`), daftar bengkel & Samsat, serta navigasi rute.
+- **Mode Online-First + Offline Read-Only Cache**
+  - Data terbaru disimpan di `SharedPreferences` agar tetap bisa dibaca saat offline, sementara tambah/ubah/hapus data mewajibkan koneksi ke server PostgreSQL agar integritas data tetap terjaga.
+
+---
+
+## Tech Stack
+
+| Lapisan | Teknologi |
+| :--- | :--- |
+| **Frontend Mobile & Web** | Flutter (Dart), `shared_preferences`, `image_picker`, `flutter_map`, `geolocator`, `flutter_local_notifications`, `firebase_messaging`, `google_sign_in` |
+| **Backend REST API** | Node.js, Express.js, `bcryptjs`, `jsonwebtoken`, `helmet`, `morgan`, `express-rate-limit`, `node-cron`, `firebase-admin` |
+| **Database** | PostgreSQL (`pg`) |
+| **Notifikasi** | Firebase Cloud Messaging (FCM) & Android Local Scheduled Notifications |
+
+---
+
+## Struktur Proyek
+
+```text
+OdoTrack/
+├── lib/
+│   ├── modules/
+│   │   ├── auth/            # Landing, Login, Register, Forgot Password, Google Sign-In
+│   │   ├── dashboard/       # Beranda, Pengingat, Peta Lokasi Terdekat
+│   │   ├── profile/         # Profil, Edit Foto (Zoom/Pan), Pengaturan Notifikasi
+│   │   ├── service/         # Riwayat Servis, Tambah/Detail Servis & Nota
+│   │   └── vehicle/         # Daftar, Tambah, & Detail Kendaraan
+│   ├── routes/              # Named routes & navigasi dari notifikasi
+│   ├── services/            # ApiService, AppDataStore, NotificationService, LocalNotificationService
+│   ├── theme/               # Tema & palet warna aplikasi
+│   ├── utils/               # Formatters, validasi, ImageHelper, MapLauncher
+│   └── widgets/             # Komponen UI bersama & Status Perangkat FCM
+├── test/                    # Unit & widget test Flutter
+├── backend/                 # REST API Node.js + Express + PostgreSQL (lihat backend/README.md)
+├── android/                 # Konfigurasi proyek Android & google-services.json
+├── web/                     # Konfigurasi Flutter Web & Google Identity Services
+├── render.yaml              # Konfigurasi deploy backend (Render)
+└── vercel.json              # Konfigurasi deploy web (Vercel)
+```
+
+---
+
+## Cara Menjalankan Proyek
+
+### 1. Jalankan Backend (`backend/`)
+Detail lengkap tersedia di [backend/README.md](backend/README.md). Secara singkat:
+
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run db:init
+npm start
+```
+
+Server berjalan di `http://localhost:3000` (cek status di `http://localhost:3000/api/health`).
+
+### 2. Jalankan Aplikasi Flutter
+Pastikan Flutter SDK sudah terpasang, lalu di folder root proyek:
+
+```bash
+flutter pub get
+```
+
+- **Menjalankan di Web (Chrome):**
+  ```bash
+  flutter run -d chrome
+  ```
+- **Menjalankan di HP Android (via USB / Wireless ADB):**
+  ```bash
+  adb reverse tcp:3000 tcp:3000
+  flutter run
+  ```
+
+---
+
+## Pengujian
+
+- **Analisis & Unit/Widget Test Flutter:**
+  ```bash
+  flutter analyze
+  flutter test
+  ```
+- **Unit Test Backend:**
+  ```bash
+  cd backend
+  npm test
+  ```
