@@ -80,14 +80,16 @@ class LocalNotificationService {
   Future<void> scheduleDelayedTestNotification({
     int seconds = 5,
     bool soundEnabled = true,
+    String title = 'Pengingat Servis & Pajak OdoTrack',
+    String body = 'Jangan lupa cek jadwal servis berkala dan pajak kendaraanmu hari ini.',
   }) async {
     if (kIsWeb) return;
     if (!_initialized) await init();
     final target = tz.TZDateTime.now(tz.local).add(Duration(seconds: seconds));
     await _scheduleExactOrInexact(
       id: 9999,
-      title: 'Tes Pengingat OdoTrack',
-      body: 'Notifikasi latar belakang berhasil berbunyi (${seconds}d)!',
+      title: title,
+      body: body,
       scheduledDate: target,
       details: _details(soundEnabled: soundEnabled),
     );

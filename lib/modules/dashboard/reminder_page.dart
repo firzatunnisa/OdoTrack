@@ -414,17 +414,27 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
             actions: [
               IconButton(
                 icon: const Icon(Icons.notifications_active_outlined),
-                tooltip: 'Tes Notifikasi Latar Belakang (5 detik)',
+                tooltip: 'Kirim Pengingat Notifikasi',
                 onPressed: () async {
+                  final activeReminder = reminders.where((r) => r.isEnabled).firstOrNull;
+                  final notifTitle = activeReminder != null
+                      ? 'Pengingat: ${activeReminder.title}'
+                      : 'Pengingat Servis & Pajak OdoTrack';
+                  final notifBody = activeReminder != null
+                      ? '${activeReminder.vehicleName} — ${activeReminder.description}'
+                      : 'Jangan lupa cek jadwal servis berkala dan pajak kendaraanmu hari ini.';
+
                   await LocalNotificationService.instance.scheduleDelayedTestNotification(
                     seconds: 5,
                     soundEnabled: AppDataStore.instance.soundEnabled,
+                    title: notifTitle,
+                    body: notifBody,
                   );
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'Notifikasi dijadwalkan 5 detik lagi! Tutup/minimize aplikasi untuk tes di latar belakang.',
+                        'Pengingat notifikasi akan muncul dalam 5 detik.',
                       ),
                       backgroundColor: AppColors.primary,
                       behavior: SnackBarBehavior.floating,

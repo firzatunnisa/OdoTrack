@@ -9,7 +9,10 @@ class ApiService {
   static final ApiService instance = ApiService._internal();
   ApiService._internal();
 
+  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   static String get defaultBaseUrl {
+    if (_envApiBaseUrl.isNotEmpty) return _envApiBaseUrl;
     if (kIsWeb) return 'http://localhost:3000/api';
     return defaultTargetPlatform == TargetPlatform.android
         ? 'http://10.0.2.2:3000/api'
