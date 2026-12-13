@@ -34,6 +34,13 @@ function saveBase64Image(rawData, prefix = 'img') {
   }
 
   try {
+    // Di lingkungan serverless (Vercel), filesystem bersifat read-only:
+    // simpan langsung sebagai Data URI Base64 agar persisten di PostgreSQL.
+    if (process.env.VERCEL) {
+      const mime = ext === 'jpg' ? 'jpeg' : ext;
+      return `data:image/${mime};base64,${base64Body}`;
+    }
+
     ensureUploadsDir();
     const buffer = Buffer.from(base64Body, 'base64');
     if (buffer.length === 0) return null;

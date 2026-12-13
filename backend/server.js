@@ -63,8 +63,27 @@ app.get(['/api/health', '/api/healt'], async (req, res) => {
   }
 });
 
-ensureUploadsDir();
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Ensure DB schema is initialized before handling API requests (important for serverless)
+let dbInitPromise = null;
+function ensureDbInitialized() {
+  if (!dbInitPromise) {
+    dbInitPromise = db.initTables().catch((err) => {
+      dbInitPromise = null;
+      console.warn('[PostgreSQL] Peringatan koneksi database:', err.message);
+    });
+  }
+  return dbInitPromise;
+}
+
+app.use(async (req, res, next) => {
+  await ensureDbInitialized();
+  next();
+});
+
+if (!process.env.VERCEL) {
+  ensureUploadsDir();
+  app.use('/uploads', express.static(UPLOADS_DIR));
+}
 app.use('/api/auth', authRoutes);
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/services', serviceRoutes);
@@ -112,16 +131,17 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, async () => {
-  console.log(`=======================================================`);
-  console.log(`🚀 OdoTrack REST API berjalan di http://localhost:${PORT}`);
-  console.log(`📦 Database: PostgreSQL (Port ${process.env.DB_PORT || 5433}, DB: ${process.env.DB_NAME || 'odotrack'})`);
-  console.log(`=======================================================`);
+// Start Server (hanya saat dijalankan langsung dengan node server.js, bukan serverless Vercel)
+if (require.main === module) {
+  app.listen(PORT, async () => {
+    console.log(`=======================================================`);
+    console.log(`🚀 OdoTrack REST API berjalan di http://localhost:${PORT}`);
+    console.log(`📦 Database: PostgreSQL (Port ${process.env.DB_PORT || 5432}, DB: ${process.env.DB_NAME || 'odotrack'})`);
+    console.log(`=======================================================`);
 
-  try {
-    await db.initTables();
+    await ensureDbInitialized();
     notificationScheduler.start();
-  } catch (err) {
-    console.warn('[PostgreSQL] Peringatan koneksi database:', err.message);
-  }
-});
+  });
+}
+
+module.exports = app;
