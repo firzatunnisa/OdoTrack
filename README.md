@@ -6,11 +6,11 @@ Aplikasi mobile **OdoTrack** untuk manajemen servis berkala, pemantauan odometer
 
 ## Tim Pengembang & Pembagian Modul
 
-| Anggota | Username GitHub | Modul & Tanggung Jawab |
+| Anggota | Username GitHub | Modul |
 | :--- | :--- | :--- |
-| **Loudysa Azisvi** | `loudysaazisvi` | **Modul Kendaraan (`vehicle`) & Integrasi Sistem:** Daftar, tambah, detail kendaraan, validasi plat & odometer, konfirmasi zoom foto profil, peta interaktif `flutter_map` + GPS, notifikasi lokal terjadwal, mode *Online-First + Offline Read-Only Cache*, serta arsitektur & keamanan REST API (`JWT`, `bcryptjs`, `helmet`, `rate-limit`). |
-| **Firzatunnisa** | `firzatunnisa` | **Modul Servis (`service`) & Modul Profil (`profile`):** Pencatatan riwayat & detail servis, validasi urutan kilometer servis (frontend & backend), halaman profil, serta autentikasi backend (registrasi, login, validasi duplikasi email). |
-| **Nadila Lailany Numai** | `NadilaLailany` | **Modul Dashboard & Pengingat (`dashboard`), Auth Google & FCM:** Halaman Beranda, jadwal & pengingat servis/pajak, **Google Sign-In** (Web & Android), integrasi **Firebase Cloud Messaging (FCM)** & navigasi notifikasi, unit test Flutter, serta konfigurasi deploy (`Neon`, `Render`, `Vercel`). |
+| **Loudysa Azisvi** | `loudysaazisvi` | **Modul Kendaraan** |
+| **Firzatunnisa** | `firzatunnisa` | **Modul Servis** |
+| **Nadila Lailany Numai** | `NadilaLailany` | **Modul Dashboard & Pengingat** |
 
 > Tugas Besar Mata Kuliah Pemrograman Mobile — Departemen Sistem Informasi, Fakultas Teknologi Informasi, Universitas Andalas.
 
