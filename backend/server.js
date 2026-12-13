@@ -63,25 +63,27 @@ app.get(['/api/health', '/api/healt'], async (req, res) => {
   }
 });
 
-let initPromise = null;
+// Ensure DB schema is initialized before handling API requests (important for serverless)
+let dbInitPromise = null;
 function ensureDbInitialized() {
-  if (!initPromise) {
-    initPromise = db.initTables().catch((err) => {
-      initPromise = null;
+  if (!dbInitPromise) {
+    dbInitPromise = db.initTables().catch((err) => {
+      dbInitPromise = null;
       console.warn('[PostgreSQL] Peringatan koneksi database:', err.message);
     });
   }
-  return initPromise;
+  return dbInitPromise;
 }
 
-ensureUploadsDir();
 app.use(async (req, res, next) => {
-  if (req.path !== '/' && !req.path.startsWith('/docs')) {
-    await ensureDbInitialized();
-  }
+  await ensureDbInitialized();
   next();
 });
-app.use('/uploads', express.static(UPLOADS_DIR));
+
+if (!process.env.VERCEL) {
+  ensureUploadsDir();
+  app.use('/uploads', express.static(UPLOADS_DIR));
+}
 app.use('/api/auth', authRoutes);
 app.use('/api/vehicles', vehicleRoutes);
 app.use('/api/services', serviceRoutes);
@@ -129,11 +131,12 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Start Server (hanya saat dijalankan langsung dengan node server.js, bukan serverless Vercel)
 if (require.main === module) {
   app.listen(PORT, async () => {
     console.log(`=======================================================`);
     console.log(`🚀 OdoTrack REST API berjalan di http://localhost:${PORT}`);
-    console.log(`📦 Database: PostgreSQL (Port ${process.env.DB_PORT || 5433}, DB: ${process.env.DB_NAME || 'odotrack'})`);
+    console.log(`📦 Database: PostgreSQL (Port ${process.env.DB_PORT || 5432}, DB: ${process.env.DB_NAME || 'odotrack'})`);
     console.log(`=======================================================`);
 
     await ensureDbInitialized();
