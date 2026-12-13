@@ -9,9 +9,6 @@ class ApiService {
   static final ApiService instance = ApiService._internal();
   ApiService._internal();
 
-  /// Menentukan URL backend:
-  /// - Web / Desktop: http://localhost:3000/api
-  /// - Android Emulator: http://10.0.2.2:3000/api
   static String get defaultBaseUrl {
     if (kIsWeb) return 'http://localhost:3000/api';
     return defaultTargetPlatform == TargetPlatform.android
@@ -30,7 +27,6 @@ class ApiService {
         if (authToken != null && authToken!.isNotEmpty) 'Authorization': 'Bearer $authToken',
       };
 
-  /// Memeriksa apakah backend PostgreSQL aktif (otomatis deteksi USB ADB reverse, Wi-Fi LAN, atau Emulator)
   Future<bool> checkHealth() async {
     final candidateUrls = [
       baseUrl,
@@ -48,13 +44,12 @@ class ApiService {
           return true;
         }
       } catch (_) {
-        // Coba kandidat berikutnya
+
       }
     }
     return false;
   }
 
-  // --- AUTH ---
   Future<AuthResult> register({
     String? userId,
     required String name,
@@ -78,8 +73,6 @@ class ApiService {
     });
   }
 
-  /// Mengirim request autentikasi dan membedakan tiga kemungkinan hasil:
-  /// berhasil, ditolak server (mis. password salah), atau server tidak terjangkau.
   Future<AuthResult> _authRequest(String endpoint, Map<String, dynamic> body) async {
     try {
       final res = await http
@@ -129,7 +122,6 @@ class ApiService {
     }
   }
 
-  // --- VEHICLES ---
   Future<List<Vehicle>?> fetchVehicles({String userId = 'u_default'}) async {
     try {
       final res = await http
@@ -175,7 +167,6 @@ class ApiService {
         'imagePath': v.imagePath,
       });
 
-      // Try PUT first, fallback to POST
       var res = await http.put(Uri.parse('$baseUrl/vehicles/${v.id}'), headers: _headers, body: body).timeout(timeoutDuration);
       if (res.statusCode == 404) {
         res = await http.post(Uri.parse('$baseUrl/vehicles'), headers: _headers, body: body).timeout(timeoutDuration);
@@ -197,7 +188,6 @@ class ApiService {
     }
   }
 
-  // --- SERVICES ---
   Future<List<ServiceRecord>?> fetchServices({String? userId}) async {
     try {
       final uri = userId != null && userId.isNotEmpty
@@ -259,7 +249,6 @@ class ApiService {
     }
   }
 
-  // --- REMINDERS ---
   Future<List<ReminderModel>?> fetchReminders({String? userId}) async {
     try {
       final uri = userId != null && userId.isNotEmpty
@@ -339,7 +328,6 @@ class ApiService {
     }
   }
 
-  // --- PROFILE & SETTINGS ---
   Future<Map<String, dynamic>?> fetchProfile({String userId = 'u_default'}) async {
     try {
       final res = await http
@@ -464,7 +452,6 @@ class ApiService {
   }
 }
 
-/// Hasil request login/register ke backend.
 class AuthResult {
   final Map<String, dynamic>? user;
   final String? errorMessage;

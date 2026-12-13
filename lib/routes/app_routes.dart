@@ -7,7 +7,6 @@ import 'package:odotrack/modules/vehicle/vehicle_detail_page.dart';
 import 'package:odotrack/modules/vehicle/vehicle_model.dart';
 import 'package:odotrack/services/app_data_store.dart';
 
-/// Named route registry used for regular navigation and push-notification taps.
 class AppRoutes {
   AppRoutes._();
 

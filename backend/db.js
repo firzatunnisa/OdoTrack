@@ -17,9 +17,6 @@ pool.on('error', (err) => {
   console.error('[PostgreSQL] Unexpected error on idle client:', err.message);
 });
 
-/**
- * Inisialisasi otomatis tabel jika belum ada.
- */
 async function initTables() {
   const client = await pool.connect();
   try {
@@ -106,7 +103,6 @@ async function initTables() {
       );
     `);
 
-    // Seed lokasi bengkel & Samsat di area Padang
     await client.query(`
       INSERT INTO locations (id, name, category, address, open_hours, phone, rating, latitude, longitude) VALUES
         ('l1', 'AHASS Astra Motor - Padang', 'bengkel', 'Jl. Khatib Sulaiman No. 12, Padang', 'Buka • Tutup 17.00', '(0751) 7051234', 4.8, -0.9228, 100.3607),

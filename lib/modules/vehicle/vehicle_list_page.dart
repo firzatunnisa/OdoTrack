@@ -221,7 +221,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
   }
 
   Widget _buildVehicleCard(Vehicle vehicle, int index, List<String> allPlates, bool isSelectedActive) {
-    // FR-04: automatic inactivity if > 60 days
+
     final bool isOperational = vehicle.isActive && !vehicle.isInactiveAuto;
     final bool hasPhoto = vehicle.imagePath != null && vehicle.imagePath!.isNotEmpty;
 

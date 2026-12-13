@@ -5,20 +5,10 @@ import 'dashboard/reminder_page.dart';
 import 'profile/profile_page.dart';
 import '../widgets/app_bottom_nav_bar.dart';
 
-/// MainScreen provides a persistent shell scaffold with the 4 core tabs:
-/// 0: Beranda (DashboardPage)
-/// 1: Kendaraan (VehicleListPage)
-/// 2: Pengingat (ReminderPage)
-/// 3: Akun (ProfilePage)
-///
-/// The bottom navigation bar stays persistent across all tabs without flashing
-/// or rebuilding unnecessarily.
 class MainScreen extends StatefulWidget {
   final int initialIndex;
   const MainScreen({super.key, this.initialIndex = 0});
 
-  /// Allows any child widget to switch tabs programmatically
-  /// (e.g. from quick actions on Dashboard).
   static void switchTab(BuildContext context, int index) {
     final state = context.findAncestorStateOfType<MainScreenState>();
     if (state != null) {

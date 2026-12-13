@@ -226,7 +226,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
           padding: const EdgeInsets.all(20.0),
           child: Column(
             children: [
-              // Photo card (FR-02)
+
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 16),
@@ -305,7 +305,6 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
                       ),
               ),
 
-              // Detail Card
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(

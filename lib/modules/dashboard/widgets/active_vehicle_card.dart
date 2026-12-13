@@ -33,7 +33,7 @@ class ActiveVehicleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Badge "Aktif"
+
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
@@ -51,7 +51,6 @@ class ActiveVehicleCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Vehicle name & Switch button
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -98,11 +97,9 @@ class ActiveVehicleCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Divider
           Divider(color: Colors.grey.shade100, height: 1),
           const SizedBox(height: 14),
 
-          // Odometer row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

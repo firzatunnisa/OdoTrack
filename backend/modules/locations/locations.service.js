@@ -1,8 +1,5 @@
 const db = require('../../db');
 
-/**
- * Menghitung jarak Haversine (km) antara dua koordinat GPS di sisi PostgreSQL/JS.
- */
 function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = (v) => (v * Math.PI) / 180;
   const R = 6371;

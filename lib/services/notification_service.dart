@@ -7,25 +7,20 @@ import '../routes/app_routes.dart';
 import 'api_service.dart';
 import 'app_data_store.dart';
 
-/// Handler untuk pesan yang tiba saat aplikasi berada di background
-/// atau sudah ditutup (terminated).
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint('Pesan background diterima: ${message.messageId}');
   debugPrint('Data: ${message.data}');
 }
 
-/// Mengatur izin notifikasi, registrasi perangkat (FID), dan penanganan FCM.
 class NotificationService {
   NotificationService(this.navigatorKey);
 
   final GlobalKey<NavigatorState> navigatorKey;
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
 
-  /// Firebase Installation ID perangkat ini, dipakai untuk kirim uji dari Firebase Console.
   final ValueNotifier<String?> installationId = ValueNotifier<String?>(null);
 
-  /// Status izin notifikasi yang diberikan pengguna.
   final ValueNotifier<AuthorizationStatus?> authorizationStatus =
       ValueNotifier<AuthorizationStatus?>(null);
 
@@ -47,8 +42,6 @@ class NotificationService {
     debugPrint('Status izin: ${settings.authorizationStatus}');
   }
 
-  /// Berlangganan stream onRegistered SEBELUM memanggil register(),
-  /// agar Firebase Installation ID yang dikirim tidak terlewat.
   void _listenRegistration() {
     _registrationSubscription = _messaging.onRegistered.listen(
       (String id) {
@@ -84,7 +77,6 @@ class NotificationService {
       return;
     }
 
-    // Pastikan Navigator sudah terpasang setelah runApp() ketika dibuka dari terminated state.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _handleMessageTap(initialMessage);
     });

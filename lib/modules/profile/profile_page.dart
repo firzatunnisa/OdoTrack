@@ -449,7 +449,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 },
               ),
               const Divider(height: 1),
-              // FR-10: Tiered Notification (H-30)
+
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeTrackColor: AppColors.primary,
@@ -467,7 +467,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 },
               ),
               const Divider(height: 1),
-              // FR-10: Tiered Notification (H-7)
+
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeTrackColor: AppColors.primary,
@@ -485,7 +485,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 },
               ),
               const Divider(height: 1),
-              // FR-10: Tiered Notification (H-1)
+
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeTrackColor: AppColors.primary,
@@ -573,7 +573,7 @@ class _ProfilePageState extends State<ProfilePage> {
           backgroundColor: AppColors.primaryLight,
           body: Column(
             children: [
-              // ─── Header & Profile Card Stack ─────────────────────────
+
               Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -601,7 +601,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
 
-                  // Profile Card
                   Positioned(
                     bottom: -36,
                     left: 20,
@@ -716,7 +715,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
               const SizedBox(height: 52),
 
-              // ─── Menu Options ─────────────────────────────────────────
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 20),

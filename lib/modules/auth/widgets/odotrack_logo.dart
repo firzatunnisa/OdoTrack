@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Widget to display the official OdoTrack logo.
-///
-/// Uses the official asset image matching the Figma design.
 class OdoTrackLogo extends StatelessWidget {
   final double size;
   final double? width;

@@ -38,11 +38,9 @@ class AboutPage extends StatelessWidget {
             children: [
               const SizedBox(height: 12),
 
-              // ─── Logo & Brand Section ─────────────────────────────
               _buildLogoBadge(),
               const SizedBox(height: 32),
 
-              // ─── Card 1: App Description ─────────────────────────
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -82,7 +80,6 @@ class AboutPage extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // ─── Card 2: Development Team ────────────────────────
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -133,7 +130,6 @@ class AboutPage extends StatelessWidget {
               ),
               const SizedBox(height: 40),
 
-              // ─── Footer ──────────────────────────────────────────
               Text(
                 '© 2026 Mobile Programming\nAll rights reserved.',
                 textAlign: TextAlign.center,

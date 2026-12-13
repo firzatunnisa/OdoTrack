@@ -9,7 +9,7 @@ class ServiceRecord {
   final int biaya;
   final String catatan;
   final IconData icon;
-  final String? notaImagePath; // FR-07: Lampiran Foto Nota / Bukti Servis
+  final String? notaImagePath;
 
   ServiceRecord({
     required this.id,

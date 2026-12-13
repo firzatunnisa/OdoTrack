@@ -99,7 +99,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
 
       final currentKm = vehicle.odometer;
 
-      // Status calculation
       String status = 'safe';
       if (_selectedCategory == 'service' && km != null) {
         final diff = km - currentKm;
@@ -161,7 +160,7 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Handle Bar
+
               Center(
                 child: Container(
                   width: 40,
@@ -174,7 +173,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ),
               const SizedBox(height: 16),
 
-              // Title
               const Text(
                 'Buat Pengingat Baru',
                 style: TextStyle(
@@ -185,7 +183,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ),
               const SizedBox(height: 16),
 
-              // Vehicle selector
               if (vehicles.length > 1) ...[
                 const Text(
                   'Pilih Motor',
@@ -218,7 +215,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
                 const SizedBox(height: 14),
               ],
 
-              // Category Selector
               Row(
                 children: [
                   Expanded(
@@ -232,7 +228,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ),
               const SizedBox(height: 16),
 
-              // Title Field
               TextFormField(
                 controller: _titleController,
                 decoration: InputDecoration(
@@ -250,7 +245,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ),
               const SizedBox(height: 14),
 
-              // Dynamic Target: Target KM for Service, Due Date for Tax
               if (_selectedCategory == 'service') ...[
                 TextFormField(
                   controller: _kmController,
@@ -324,7 +318,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ],
               const SizedBox(height: 14),
 
-              // Description
               TextFormField(
                 controller: _descController,
                 maxLines: 2,
@@ -337,7 +330,6 @@ class _AddReminderSheetState extends State<AddReminderSheet> {
               ),
               const SizedBox(height: 24),
 
-              // Submit Button
               SizedBox(
                 width: double.infinity,
                 height: 48,

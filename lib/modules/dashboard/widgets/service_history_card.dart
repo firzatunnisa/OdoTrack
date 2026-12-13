@@ -37,7 +37,7 @@ class ServiceHistoryCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Icon
+
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -48,7 +48,6 @@ class ServiceHistoryCard extends StatelessWidget {
             ),
             const SizedBox(width: 14),
 
-            // Content
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,7 +72,6 @@ class ServiceHistoryCard extends StatelessWidget {
               ),
             ),
 
-            // Cost
             Text(
               cost,
               style: const TextStyle(

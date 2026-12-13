@@ -93,7 +93,6 @@ void main() {
     expect(store.services.length, 1);
     expect(store.activeVehicle?.odometer, 10500);
 
-    // Kilometer lebih kecil pada tanggal setelah servis terakhir harus ditolak
     final kmErr = store.validateServiceKilometer(
       vehicleId: 'v1',
       tanggal: DateTime(2026, 10, 15),
@@ -101,7 +100,6 @@ void main() {
     );
     expect(kmErr, isNotNull);
 
-    // Estimasi berikutnya: targetKm = 10500 + 2000 = 12500
     final estimate = store.calculateNextServiceEstimate('v1');
     expect(estimate['targetKm'], 12500);
     expect(estimate['remainingKm'], 2000);

@@ -9,7 +9,7 @@ import '../../theme/app_colors.dart';
 class LocationModel {
   final String id;
   final String name;
-  final String category; // 'bengkel' | 'samsat'
+  final String category;
   final String address;
   final double distanceKm;
   final String openHours;
@@ -48,7 +48,7 @@ class LocationModel {
 }
 
 class NearbyLocationsPage extends StatefulWidget {
-  final String initialCategory; // 'all', 'bengkel', 'samsat'
+  final String initialCategory;
   const NearbyLocationsPage({super.key, this.initialCategory = 'all'});
 
   @override
@@ -60,7 +60,7 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
   late String _selectedFilter;
   String _searchQuery = '';
   bool _isGpsActive = false;
-  LatLng _userLatLng = const LatLng(-0.9244, 100.3605); // Default Padang
+  LatLng _userLatLng = const LatLng(-0.9244, 100.3605);
   String _currentGpsArea = 'Padang, Sumatera Barat (Default)';
 
   @override
@@ -145,7 +145,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
     }).toList();
   }
 
-  /// FR-11: Deteksi GPS real-time via Geolocator & ambil jarak terdekat dari backend/Haversine
   Future<void> _detectGpsAndLoadLocations({bool showFeedback = true}) async {
     if (showFeedback && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -182,7 +181,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       gpsLocked = false;
     }
 
-    // Coba ambil daftar lokasi terurut jarak dari Backend PostgreSQL
     final remoteLocations = await ApiService.instance.fetchLocations(
       lat: _userLatLng.latitude,
       lng: _userLatLng.longitude,
@@ -268,13 +266,13 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
       ),
       body: Column(
         children: [
-          // Header Search & Filters
+
           Container(
             padding: const EdgeInsets.all(16),
             color: Colors.white,
             child: Column(
               children: [
-                // Search Field
+
                 TextField(
                   onChanged: (val) => setState(() => _searchQuery = val),
                   decoration: InputDecoration(
@@ -291,7 +289,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
                 ),
                 const SizedBox(height: 12),
 
-                // Filter Buttons
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -308,7 +305,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
             ),
           ),
 
-          // Interactive FlutterMap (OpenStreetMap + GPS + Markers)
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             height: 210,
@@ -339,7 +335,7 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
                     ),
                     MarkerLayer(
                       markers: [
-                        // User GPS Marker
+
                         Marker(
                           point: _userLatLng,
                           width: 36,
@@ -362,7 +358,7 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
                             ),
                           ),
                         ),
-                        // Bengkel & Samsat Markers
+
                         ..._filteredLocations.map((loc) {
                           final isSamsat = loc.category == 'samsat';
                           return Marker(
@@ -392,7 +388,7 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
                     ),
                   ],
                 ),
-                // Overlay GPS status & Buka Google Maps button
+
                 Positioned(
                   left: 10,
                   right: 10,
@@ -452,7 +448,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
             ),
           ),
 
-          // List of Locations
           Expanded(
             child: _filteredLocations.isEmpty
                 ? Center(
@@ -567,7 +562,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
           ),
           const SizedBox(height: 12),
 
-          // Detail Info Badges
           Row(
             children: [
               Container(
@@ -619,7 +613,6 @@ class _NearbyLocationsPageState extends State<NearbyLocationsPage> {
           const Divider(height: 1),
           const SizedBox(height: 10),
 
-          // Action Buttons (Works natively on Android phone via MethodChannel and on Web)
           Row(
             children: [
               Expanded(

@@ -14,7 +14,6 @@ class AddVehiclePage extends StatefulWidget {
   State<AddVehiclePage> createState() => _AddVehiclePageState();
 }
 
-/// Formatter that capitalizes the first letter of each word.
 class _CapitalizeWordsFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -37,8 +36,6 @@ class _CapitalizeWordsFormatter extends TextInputFormatter {
   }
 }
 
-/// TextInputFormatter for Indonesian plate numbers.
-/// Enforces strict zones: [Letters 1-2] [Digits 1-4] [Letters 1-3]
 class _PlatFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -49,7 +46,7 @@ class _PlatFormatter extends TextInputFormatter {
     if (raw.isEmpty) return const TextEditingValue();
 
     final buffer = StringBuffer();
-    int zone = 0; // 0=prefix letters, 1=digits, 2=suffix letters
+    int zone = 0;
     int prefixCount = 0;
     int digitCount = 0;
     int suffixCount = 0;
@@ -111,7 +108,7 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
   bool get isEdit => widget.vehicle != null;
   bool _isSaving = false;
   bool _isDirty = false;
-  String? _selectedPhoto; // FR-02: Base64 or path of vehicle photo
+  String? _selectedPhoto;
 
   final _platRegex = RegExp(r'^[A-Z]{1,2}\s\d{1,4}(\s[A-Z]{1,3})?$');
 
@@ -192,7 +189,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
     }
   }
 
-  /// FR-02: Dialog pemilihan foto kendaraan melalui kamera / galeri
   void _showPhotoPickerDialog() {
     showModalBottomSheet(
       context: context,
@@ -323,7 +319,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Photo upload / camera area (FR-02)
                   InkWell(
                     onTap: _showPhotoPickerDialog,
                     borderRadius: BorderRadius.circular(16),
@@ -410,7 +405,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Merk
                   _buildTextField(
                     label: 'Merk (Brand)',
                     hint: 'Contoh: Honda',
@@ -429,7 +423,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Tipe
                   _buildTextField(
                     label: 'Tipe / Model',
                     hint: 'Contoh: Vario 125',
@@ -448,7 +441,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Tahun
                   _buildTextField(
                     label: 'Tahun Pembuatan',
                     hint: 'Contoh: 2021',
@@ -470,7 +462,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Nomor Polisi (Plat)
                   _buildTextField(
                     label: 'Nomor Polisi (Plat)',
                     hint: 'Contoh: B 1234 ABC',
@@ -492,7 +483,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Odometer
                   _buildTextField(
                     label: 'Odometer (km)',
                     hint: 'Contoh: 15000',
@@ -511,7 +501,6 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
                   ),
                   const SizedBox(height: 32),
 
-                  // Submit Button
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(

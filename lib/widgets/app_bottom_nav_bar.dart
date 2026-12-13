@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Reusable Bottom Navigation Bar for OdoTrack.
-/// Adheres strictly to the 4-tab design:
-/// 0: Beranda
-/// 1: Kendaraan
-/// 2: Pengingat
-/// 3: Akun
 class AppBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;

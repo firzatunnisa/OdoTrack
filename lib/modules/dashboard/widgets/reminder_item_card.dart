@@ -71,7 +71,7 @@ class ReminderItemCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header: Icon + Title + Switch
+
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -121,7 +121,6 @@ class ReminderItemCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Description / note
               Text(
                 reminder.description,
                 style: TextStyle(
@@ -132,7 +131,6 @@ class ReminderItemCard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Progress & Status Bar (FR-10: includes tiered notification badge)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -216,7 +214,6 @@ class ReminderItemCard extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 10),
 
-              // Action buttons footer
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [

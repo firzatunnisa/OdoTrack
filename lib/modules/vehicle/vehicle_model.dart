@@ -1,15 +1,15 @@
 class Vehicle {
   final String id;
-  final String name; // Brand / Merk, e.g. 'Honda Scoopy'
-  final String type; // e.g. 'Scoopy', 'Matic', 'Sport'
-  final int year; // e.g. 2021
-  final String plate; // e.g. 'BA 4321 KZ'
-  final int odometer; // in km
-  final bool isActive; // manual active switch
+  final String name;
+  final String type;
+  final int year;
+  final String plate;
+  final int odometer;
+  final bool isActive;
   final String? customStatusMessage;
   final DateTime? lastServiceDate;
   final DateTime lastUpdatedDate;
-  final String? imagePath; // photo path / preset identifier
+  final String? imagePath;
 
   Vehicle({
     required this.id,
@@ -25,13 +25,11 @@ class Vehicle {
     this.imagePath,
   }) : lastUpdatedDate = lastUpdatedDate ?? DateTime.now();
 
-  /// Automatic inactivity check: > 60 days without odometer/service update (FR-04)
   bool get isInactiveAuto {
     final diff = DateTime.now().difference(lastUpdatedDate).inDays;
     return diff >= 60;
   }
 
-  /// Combined status message
   String get statusMessage {
     if (customStatusMessage != null && customStatusMessage!.isNotEmpty) {
       return customStatusMessage!;

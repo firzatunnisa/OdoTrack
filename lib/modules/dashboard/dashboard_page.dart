@@ -192,7 +192,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
     );
   }
 
-  /// FR-10: Pusat Notifikasi OdoTrack (Notification Center Sheet)
   void _showNotificationCenter() {
     final notifs = AppDataStore.instance.activeNotifications;
 
@@ -415,7 +414,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
         final statusTextColor = estimate['statusTextColor'] as Color;
         final limitingFactor = estimate['limitingFactor'] as String;
 
-        // Service is urgent if remainingDays <= 7 (including negative/overdue days!) or remainingKm <= 200
         final isServiceUrgent = remainingDays <= 7 || remainingKm <= 200;
 
         final activeReminders = store.getRemindersForVehicle(activeVehicle.id);
@@ -444,7 +442,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
               ),
             ),
             actions: [
-              // Notification Bell Button (FR-10: Pusat Notifikasi)
+
               IconButton(
                 onPressed: _showNotificationCenter,
                 icon: Stack(
@@ -597,7 +595,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
           body: SafeArea(
             child: Column(
               children: [
-                // ─── Scrollable Body ───────────────────────────────────
+
                 Expanded(
                   child: RefreshIndicator(
                     color: AppColors.primary,
@@ -608,7 +606,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // FR-04: Alert banner if active vehicle is inactive > 60 days
+
                         if (activeVehicle.isInactiveAuto) ...[
                           Container(
                             margin: const EdgeInsets.only(bottom: 14),
@@ -643,7 +641,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                           ),
                         ],
 
-                        // 1. Active Vehicle Card (atau Empty State jika belum ada motor)
                         if (vehicles.isEmpty)
                           Container(
                             width: double.infinity,
@@ -701,7 +698,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                           ),
                         const SizedBox(height: 16),
 
-                        // FR-06 & FR-08: Estimasi Servis & Alert Banner (hanya tampil jika ada kendaraan)
                         if (vehicles.isNotEmpty) ...[
                           Container(
                             padding: const EdgeInsets.all(14),
@@ -786,7 +782,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                           const SizedBox(height: 20),
                         ],
 
-                        // 2. Aksi Cepat: Exactly 2 equal buttons (Detail Kendaraan & Servis)
                         const Text(
                           'Aksi Cepat',
                           style: TextStyle(
@@ -835,7 +830,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                         ),
                         const SizedBox(height: 24),
 
-                        // 3. Pengingat Servis (reactive)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -903,7 +897,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                               ),
                         const SizedBox(height: 24),
 
-                        // 4. Riwayat Servis Terbaru (reactive)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -976,7 +969,6 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
             ),
           ),
 
-          // ─── Bottom Navigation ─────────────────────────────────────
           bottomNavigationBar: widget.isEmbedded
               ? null
               : AppBottomNavBar(

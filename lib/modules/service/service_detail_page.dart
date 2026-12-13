@@ -165,7 +165,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  /// FR-07: Preview nota dialog
   void _showNotaPreviewDialog() {
     showDialog(
       context: context,
@@ -253,7 +252,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header Kartu Servis
+
             Container(
               padding: const EdgeInsets.all(16.0),
               decoration: BoxDecoration(
@@ -294,7 +293,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             ),
             const SizedBox(height: 24),
 
-            // Rincian Servis
             const Text(
               'Rincian Servis',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
@@ -312,7 +310,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             const Divider(height: 24),
             const SizedBox(height: 12),
 
-            // Bukti Foto Nota (FR-07)
             const Text(
               'Foto Bukti / Nota Servis',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -389,7 +386,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             ),
             const SizedBox(height: 36),
 
-            // Tombol Ubah & Hapus
             Row(
               children: [
                 Expanded(

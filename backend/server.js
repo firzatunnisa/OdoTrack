@@ -19,14 +19,12 @@ const notificationScheduler = require('./services/notificationScheduler');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Middlewares
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
-// Root Route - Normal REST API Response
 app.get('/', (req, res) => {
   res.json({
     status: 'success',
@@ -48,7 +46,6 @@ app.get('/', (req, res) => {
   });
 });
 
-// Health Check
 app.get(['/api/health', '/api/healt'], async (req, res) => {
   try {
     const dbTest = await db.query('SELECT NOW() AS server_time, current_database() AS database;');
@@ -66,7 +63,6 @@ app.get(['/api/health', '/api/healt'], async (req, res) => {
   }
 });
 
-// Mount API Routes
 ensureUploadsDir();
 app.use('/uploads', express.static(UPLOADS_DIR));
 app.use('/api/auth', authRoutes);
@@ -77,7 +73,6 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/locations', locationRoutes);
 
-// OpenAPI 3.0 Spec JSON untuk dokumentasi / import Postman
 app.get('/api/docs.json', (req, res) => {
   res.json({
     openapi: '3.0.0',
@@ -99,10 +94,8 @@ app.get('/api/docs.json', (req, res) => {
   });
 });
 
-// Optional visual docs route if needed
 app.use('/docs', express.static(path.join(__dirname, 'public')));
 
-// 404 Handler
 app.use((req, res) => {
   res.status(404).json({
     status: 'error',
@@ -111,7 +104,6 @@ app.use((req, res) => {
   });
 });
 
-// Global Error Handler
 app.use((err, req, res, next) => {
   console.error('[API Error]', err.stack);
   res.status(500).json({
@@ -120,7 +112,6 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start Server
 app.listen(PORT, async () => {
   console.log(`=======================================================`);
   console.log(`🚀 OdoTrack REST API berjalan di http://localhost:${PORT}`);

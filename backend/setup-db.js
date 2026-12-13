@@ -12,7 +12,6 @@ async function setup() {
 
   console.log(`[Setup] Menghubungkan ke PostgreSQL (${host}:${port}) sebagai superuser '${user}'...`);
 
-  // 1. Hubungkan ke database default 'postgres' untuk membuat database 'odotrack' jika belum ada
   const rootClient = new Client({
     host,
     port,
@@ -41,7 +40,6 @@ async function setup() {
     await rootClient.end();
   }
 
-  // 2. Hubungkan ke database 'odotrack' dan jalankan schema.sql
   const targetClient = new Client({
     host,
     port,

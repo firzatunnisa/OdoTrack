@@ -20,12 +20,10 @@ class LandingPage extends StatelessWidget {
                 children: [
                   const Spacer(flex: 2),
 
-                  // Official Figma-Matched OdoTrack Logo
                   const OdoTrackLogo(size: 180),
 
                   const SizedBox(height: 36),
 
-                  // Tagline
                   const Text(
                     'Rawat motor, tanpa lupa',
                     textAlign: TextAlign.center,
@@ -38,7 +36,6 @@ class LandingPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Description
                   const Text(
                     'Kelola kendaraan, servis, dan pengingat pajak dengan mudah dalam satu genggaman.',
                     textAlign: TextAlign.center,
@@ -51,7 +48,6 @@ class LandingPage extends StatelessWidget {
 
                   const Spacer(flex: 3),
 
-                  // Action Button
                   SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -81,7 +77,6 @@ class LandingPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Bottom note
                   const Text(
                     'Kelola kendaraanmu dalam satu aplikasi',
                     style: TextStyle(

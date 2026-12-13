@@ -24,8 +24,6 @@ function badRequest(message) {
   return err;
 }
 
-// Kilometer servis dicek terhadap servis lain berdasarkan urutan tanggal,
-// sehingga servis lama tetap bisa dicatat dengan kilometer saat itu.
 async function checkKilometerChronology(vehicleId, dateStr, km, excludeId) {
   const res = await db.query(
     `SELECT
@@ -45,8 +43,6 @@ async function checkKilometerChronology(vehicleId, dateStr, km, excludeId) {
   }
 }
 
-// Odometer tidak pernah mundur, dan tanggal servis terakhir diambil dari
-// servis yang paling baru, bukan dari servis yang terakhir diinput.
 async function refreshVehicleServiceInfo(vehicleId, userId, km) {
   await db.query(
     `UPDATE vehicles SET

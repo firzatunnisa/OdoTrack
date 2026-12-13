@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
-/// Centralized ThemeData for OdoTrack.
 class AppTheme {
   AppTheme._();
 

@@ -102,7 +102,6 @@ async function findDueNotifications(userId = null) {
     }
   }
 
-  // Cek juga estimasi servis berkala berdasarkan last_service_date + 90 hari
   const vehicleQuery = `
     SELECT
       v.id AS vehicle_id,

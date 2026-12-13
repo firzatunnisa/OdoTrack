@@ -9,10 +9,6 @@ import '../utils/formatters.dart';
 import 'api_service.dart';
 import 'local_notification_service.dart';
 
-/// Centralized state management for OdoTrack.
-/// Synchronizes Vehicles, Service Records, Reminders, and User Profile
-/// across Dashboard, Kendaraan, Servis, Pengingat, and Akun pages.
-/// Mendukung Offline-First Persistence (SharedPreferences) & PostgreSQL Backend Synchronization!
 class AppDataStore extends ChangeNotifier {
   static final AppDataStore instance = AppDataStore._internal();
   AppDataStore._internal() {
@@ -28,14 +24,10 @@ class AppDataStore extends ChangeNotifier {
     _syncWithBackend();
   }
 
-  // Session & Auth State (Auto-Login)
   bool isLoggedIn = false;
 
-  // Backend Connection State
   bool isBackendConnected = false;
 
-  // User Profile
-  // Kosong sampai pengguna mendaftar atau masuk dengan akunnya sendiri.
   String userId = '';
   String userName = '';
   String userEmail = '';
@@ -44,7 +36,6 @@ class AppDataStore extends ChangeNotifier {
   String userPassword = '';
   String? userPhoto;
 
-  // Notification Preferences
   bool notifService = true;
   bool notifTax = true;
   bool notifH7 = true;
@@ -52,11 +43,9 @@ class AppDataStore extends ChangeNotifier {
   bool notifH1 = true;
   bool soundEnabled = true;
 
-  // Active Vehicle ID
   String _activeVehicleId = '';
   String get activeVehicleId => _activeVehicleId;
 
-  // Data Collections
   final List<Vehicle> _vehicles = [];
   final List<ServiceRecord> _services = [];
   final List<ReminderModel> _reminders = [];
@@ -74,8 +63,6 @@ class AppDataStore extends ChangeNotifier {
     return _vehicles.isNotEmpty ? _vehicles.first : null;
   }
 
-  // --- PERSISTENCE (LOCAL STORAGE VIA SHAREDPREFERENCES) ---
-
   Future<void> _saveToPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -88,7 +75,6 @@ class AppDataStore extends ChangeNotifier {
       await prefs.setString('odotrack_userPassword', userPassword);
       await prefs.setString('odotrack_activeVehicleId', _activeVehicleId);
 
-      // Notification settings
       await prefs.setBool('odotrack_notifService', notifService);
       await prefs.setBool('odotrack_notifTax', notifTax);
       await prefs.setBool('odotrack_notifH7', notifH7);
@@ -96,7 +82,6 @@ class AppDataStore extends ChangeNotifier {
       await prefs.setBool('odotrack_notifH1', notifH1);
       await prefs.setBool('odotrack_soundEnabled', soundEnabled);
 
-      // Collections
       final vehiclesJson = jsonEncode(_vehicles.map((v) => v.toMap()).toList());
       await prefs.setString('odotrack_vehicles', vehiclesJson);
 
@@ -189,9 +174,6 @@ class AppDataStore extends ChangeNotifier {
     }
   }
 
-  // --- ONLINE-FIRST + OFFLINE READ-ONLY CACHE ---
-
-  /// Memperbarui status koneksi backend secara langsung (misal saat Wi-Fi/Data dimatikan).
   Future<bool> refreshConnectivity() async {
     final ok = await ApiService.instance.checkHealth();
     if (isBackendConnected != ok) {
@@ -201,7 +183,6 @@ class AppDataStore extends ChangeNotifier {
     return ok;
   }
 
-  /// Memastikan perangkat sedang online sebelum melakukan tambah/ubah/hapus data.
   Future<bool> requireOnlineForWrite(BuildContext context) async {
     final ok = await refreshConnectivity();
     if (!ok && context.mounted) {
@@ -318,13 +299,12 @@ class AppDataStore extends ChangeNotifier {
       final online = await ApiService.instance.checkHealth();
       isBackendConnected = online;
 
-      // Data hanya bisa ditarik setelah login, karena semua endpoint butuh JWT.
       if (online && isLoggedIn) {
-        // 0. Pastikan JWT token tersedia bila user sedang login
+
         if (!_hasAuthToken) {
           final loginResult = await ApiService.instance.login(userEmail, password: userPassword);
           if (!loginResult.isSuccess && !loginResult.isOffline) {
-            // Akun dibuat saat offline dan belum ada di server: daftarkan sekarang.
+
             await ApiService.instance.register(
               userId: userId,
               name: userName,
@@ -337,10 +317,8 @@ class AppDataStore extends ChangeNotifier {
         }
         if (!_hasAuthToken) return;
 
-        // 1. Kirim perubahan lokal yang tertunda saat offline ke PostgreSQL terlebih dahulu
         await _flushPendingSync();
 
-        // 2. Tarik data terbaru dari PostgreSQL sesuai userId aktif
         final remoteVehicles = await ApiService.instance.fetchVehicles(userId: userId);
         if (remoteVehicles != null && (_pendingSync.isEmpty || remoteVehicles.isNotEmpty)) {
           _vehicles.clear();
@@ -352,21 +330,18 @@ class AppDataStore extends ChangeNotifier {
           }
         }
 
-        // Tarik data servis dari PostgreSQL sesuai userId aktif
         final remoteServices = await ApiService.instance.fetchServices(userId: userId);
         if (remoteServices != null && (_pendingSync.isEmpty || remoteServices.isNotEmpty)) {
           _services.clear();
           _services.addAll(remoteServices);
         }
 
-        // Tarik data pengingat dari PostgreSQL sesuai userId aktif
         final remoteReminders = await ApiService.instance.fetchReminders(userId: userId);
         if (remoteReminders != null && (_pendingSync.isEmpty || remoteReminders.isNotEmpty)) {
           _reminders.clear();
           _reminders.addAll(remoteReminders);
         }
 
-        // Tarik profil pengguna dari PostgreSQL
         final profileData = await ApiService.instance.fetchProfile(userId: userId);
         if (profileData != null && profileData['profile'] != null) {
           final p = profileData['profile'];
@@ -401,9 +376,6 @@ class AppDataStore extends ChangeNotifier {
     return token != null && token.isNotEmpty;
   }
 
-  /// Menerapkan data akun yang dikembalikan server setelah login/register.
-  /// Bila akunnya berbeda dari akun yang tersimpan di perangkat, data lokal
-  /// akun sebelumnya dibersihkan agar tidak tercampur atau ikut tersinkron.
   void _applyRemoteUser(Map<String, dynamic> user, String password) {
     final remoteId = user['id']?.toString() ?? '';
     if (remoteId.isNotEmpty && remoteId != userId) {
@@ -430,9 +402,6 @@ class AppDataStore extends ChangeNotifier {
     isBackendConnected = true;
   }
 
-  /// Login lewat backend PostgreSQL. Bila server tidak bisa dihubungi,
-  /// akun yang tersimpan di perangkat dipakai sebagai cadangan (offline).
-  /// Mengembalikan pesan error, atau null bila login berhasil.
   Future<String?> login(String identifier, String password) async {
     final trimmed = identifier.trim();
     if (await ApiService.instance.checkHealth()) {
@@ -447,7 +416,6 @@ class AppDataStore extends ChangeNotifier {
       if (!result.isOffline) return result.errorMessage;
     }
 
-    // Server tidak aktif: cocokkan dengan akun yang tersimpan di perangkat.
     if (!verifyEmail(trimmed)) {
       return 'Server tidak dapat dihubungi dan email "$trimmed" belum pernah login di perangkat ini.';
     }
@@ -458,9 +426,6 @@ class AppDataStore extends ChangeNotifier {
     return null;
   }
 
-  /// Registrasi lewat backend PostgreSQL. Bila server tidak bisa dihubungi,
-  /// akun dibuat di perangkat dan didaftarkan ke server saat sinkronisasi berikutnya.
-  /// Mengembalikan pesan error, atau null bila registrasi berhasil.
   Future<String?> register({
     required String name,
     required String email,
@@ -487,7 +452,6 @@ class AppDataStore extends ChangeNotifier {
     return null;
   }
 
-  /// Masuk atau daftar cepat menggunakan akun Google ke backend PostgreSQL.
   Future<String?> loginWithGoogle({
     required String name,
     required String email,
@@ -508,7 +472,6 @@ class AppDataStore extends ChangeNotifier {
         return null;
       }
 
-      // Jika belum terdaftar di server, daftarkan akun baru
       final regRes = await ApiService.instance.register(
         name: trimmedName,
         email: trimmedEmail,
@@ -537,8 +500,6 @@ class AppDataStore extends ChangeNotifier {
     return null;
   }
 
-  // --- USER PROFILE & AUTH SYNC ---
-
   void registerUser({
     required String name,
     required String email,
@@ -562,7 +523,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Sync to PostgreSQL backend & persist returned JWT
     ApiService.instance
         .register(
           userId: userId,
@@ -579,7 +539,6 @@ class AppDataStore extends ChangeNotifier {
     final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
     if (!emailRegex.hasMatch(input)) return false;
 
-    // Hanya akun yang pernah didaftarkan atau login di perangkat ini.
     final registered = userEmail.trim().toLowerCase();
     return registered.isNotEmpty && input == registered;
   }
@@ -625,8 +584,6 @@ class AppDataStore extends ChangeNotifier {
     return null;
   }
 
-  /// Login offline: dipanggil setelah email & password cocok dengan akun
-  /// yang tersimpan di perangkat. Token JWT diambil saat server kembali aktif.
   void _loginOffline() {
     isLoggedIn = true;
     isBackendConnected = false;
@@ -647,7 +604,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Sync to PostgreSQL backend (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.updateProfile(name, role, userId: userId),
       'updateProfile',
@@ -685,7 +641,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Sync to PostgreSQL backend (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.updateSettings(
         userId: userId,
@@ -709,14 +664,11 @@ class AppDataStore extends ChangeNotifier {
     );
   }
 
-  // --- NOTIFICATION CALCULATOR ---
-
   List<Map<String, dynamic>> get activeNotifications {
     final List<Map<String, dynamic>> notifs = [];
     final activeV = activeVehicle;
     if (activeV == null) return notifs;
 
-    // 1. Service Estimate Notification
     final estimate = calculateNextServiceEstimate(activeV.id);
     final remainingDays = estimate['remainingDays'] as int;
     final remainingKm = estimate['remainingKm'] as int;
@@ -757,7 +709,6 @@ class AppDataStore extends ChangeNotifier {
       }
     }
 
-    // 2. Reminders Notifications (Tax & Specific Services)
     for (final r in _reminders) {
       if (!r.isEnabled) continue;
       if (r.category == 'tax' && notifTax && r.dueDate != null) {
@@ -803,8 +754,6 @@ class AppDataStore extends ChangeNotifier {
 
   int get unreadNotificationCount => activeNotifications.length;
 
-  // --- VEHICLE ACTIONS ---
-
   void setActiveVehicle(String id) {
     if (_activeVehicleId != id) {
       _activeVehicleId = id;
@@ -821,7 +770,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.saveVehicle(vehicle, userId: userId),
       'saveVehicle',
@@ -844,7 +792,6 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL (or queue if offline)
       _syncOrQueue(
         () => ApiService.instance.saveVehicle(vehicle, userId: userId),
         'saveVehicle',
@@ -863,7 +810,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.deleteVehicle(id),
       'deleteVehicle',
@@ -919,7 +865,6 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL (or queue if offline)
       _syncOrQueue(
         () => ApiService.instance.saveVehicle(updated, userId: userId),
         'saveVehicle',
@@ -928,20 +873,10 @@ class AppDataStore extends ChangeNotifier {
     }
   }
 
-  // --- SERVICE ACTIONS ---
-
   List<ServiceRecord> getServicesForVehicle(String vehicleId) {
     return _services.where((s) => s.vehicleId == vehicleId).toList();
   }
 
-  /// Validasi kilometer servis berdasarkan urutan tanggal.
-  ///
-  /// Servis boleh dicatat di tanggal yang sudah lewat, jadi kilometer tidak
-  /// dibandingkan dengan odometer saat ini, melainkan dengan servis lain:
-  /// - tidak boleh lebih kecil dari servis di tanggal sebelumnya,
-  /// - tidak boleh lebih besar dari servis di tanggal sesudahnya,
-  /// - servis baru bertanggal hari ini tetap tidak boleh di bawah odometer.
-  /// Mengembalikan pesan error, atau null jika valid.
   String? validateServiceKilometer({
     required String vehicleId,
     required DateTime tanggal,
@@ -982,9 +917,6 @@ class AppDataStore extends ChangeNotifier {
     return null;
   }
 
-  /// Menyesuaikan odometer dan tanggal servis terakhir kendaraan setelah
-  /// riwayat servis berubah. Odometer tidak pernah mundur, dan tanggal servis
-  /// terakhir selalu diambil dari servis yang paling baru.
   void _refreshVehicleServiceInfo(String vehicleId, {int? kilometer}) {
     final vIdx = _vehicles.indexWhere((v) => v.id == vehicleId);
     if (vIdx == -1) return;
@@ -1010,7 +942,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.saveService(record),
       'saveService',
@@ -1026,7 +957,6 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL (or queue if offline)
       _syncOrQueue(
         () => ApiService.instance.saveService(record),
         'saveService',
@@ -1043,15 +973,12 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.deleteService(id),
       'deleteService',
       {'id': id},
     );
   }
-
-  // --- REMINDER ACTIONS ---
 
   List<ReminderModel> getRemindersForVehicle(String vehicleId) {
     return _reminders.where((r) => r.vehicleId == vehicleId).toList();
@@ -1062,7 +989,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.saveReminder(reminder),
       'saveReminder',
@@ -1077,7 +1003,6 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL (or queue if offline)
       _syncOrQueue(
         () => ApiService.instance.saveReminder(reminder),
         'saveReminder',
@@ -1091,7 +1016,6 @@ class AppDataStore extends ChangeNotifier {
     _saveToPreferences();
     notifyListeners();
 
-    // Async sync to PostgreSQL (or queue if offline)
     _syncOrQueue(
       () => ApiService.instance.deleteReminder(id),
       'deleteReminder',
@@ -1106,7 +1030,6 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL (or queue if offline)
       _syncOrQueue(
         () => ApiService.instance.toggleReminder(id, enabled),
         'toggleReminder',
@@ -1134,7 +1057,6 @@ class AppDataStore extends ChangeNotifier {
       _saveToPreferences();
       notifyListeners();
 
-      // Async sync to PostgreSQL (or queue if offline)
       final updatedReminder = _reminders[idx];
       _syncOrQueue(
         () => ApiService.instance.saveReminder(updatedReminder),
@@ -1143,8 +1065,6 @@ class AppDataStore extends ChangeNotifier {
       );
     }
   }
-
-  // --- CALCULATION HELPERS ---
 
   int get totalCostAllServices => _services.fold(0, (sum, s) => sum + s.biaya);
 

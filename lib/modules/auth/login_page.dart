@@ -89,7 +89,7 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Back Button
+
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -110,7 +110,6 @@ class _LoginPageState extends State<LoginPage> {
 
                   const SizedBox(height: 20),
 
-                  // Main Login Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(24.0),
@@ -130,7 +129,7 @@ class _LoginPageState extends State<LoginPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Header
+
                           const Text(
                             'Selamat Datang Kembali',
                             style: TextStyle(
@@ -146,7 +145,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 22),
 
-                          // Alamat Email
                           const Text(
                             'Alamat Email',
                             style: TextStyle(
@@ -177,7 +175,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Password
                           const Text(
                             'Password',
                             style: TextStyle(
@@ -218,7 +215,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 8),
 
-                          // Lupa Password Link
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
@@ -245,7 +241,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 20),
 
-                          // Button Masuk
                           SizedBox(
                             width: double.infinity,
                             height: 48,
@@ -277,7 +272,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 20),
 
-                          // Divider "Atau masuk dengan"
                           Row(
                             children: [
                               Expanded(child: Divider(color: Colors.grey.shade300)),
@@ -293,7 +287,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           const SizedBox(height: 20),
 
-                          // Button Google
                           SizedBox(
                             width: double.infinity,
                             height: 48,
@@ -336,7 +329,6 @@ class _LoginPageState extends State<LoginPage> {
 
                   const SizedBox(height: 24),
 
-                  // Bottom Link "Belum punya akun? Daftar Sekarang"
                   Center(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,

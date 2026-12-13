@@ -60,7 +60,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Back Button
+
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -81,7 +81,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
                   const SizedBox(height: 28),
 
-                  // Main Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(24.0),
@@ -134,7 +133,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
           const SizedBox(height: 24),
 
-          // Email Field
           const Text(
             'Alamat Email',
             style: TextStyle(
@@ -188,7 +186,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
           const SizedBox(height: 16),
 
-          // New Password Field
           const Text(
             'Password Baru',
             style: TextStyle(
@@ -241,7 +238,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
           const SizedBox(height: 24),
 
-          // Submit Button
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -263,7 +259,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
           const SizedBox(height: 14),
 
-          // Back to Login
           Center(
             child: TextButton(
               onPressed: () => Navigator.pop(context),
@@ -318,7 +313,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         const SizedBox(height: 24),
 
-        // Back to Login Button
         SizedBox(
           width: double.infinity,
           height: 48,
@@ -340,7 +334,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         const SizedBox(height: 12),
 
-        // Resend
         TextButton(
           onPressed: () {
             ScaffoldMessenger.of(context).showSnackBar(

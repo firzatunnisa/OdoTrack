@@ -87,7 +87,7 @@ class _RegisterPageState extends State<RegisterPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Back Button
+
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -108,7 +108,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   const SizedBox(height: 16),
 
-                  // Main Register Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(24.0),
@@ -128,7 +127,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Header Titles
+
                           const Text(
                             'Buat Akun Baru',
                             style: TextStyle(
@@ -144,7 +143,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           const SizedBox(height: 18),
 
-                          // Nama Lengkap
                           const Text(
                             'Nama Lengkap',
                             style: TextStyle(
@@ -177,7 +175,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           const SizedBox(height: 12),
 
-                          // Alamat Email
                           const Text(
                             'Alamat Email',
                             style: TextStyle(
@@ -198,7 +195,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           const SizedBox(height: 12),
 
-                          // Nomor Telepon
                           const Text(
                             'Nomor Telepon',
                             style: TextStyle(
@@ -227,7 +223,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           const SizedBox(height: 12),
 
-                          // Password
                           const Text(
                             'Password',
                             style: TextStyle(
@@ -266,7 +261,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           const SizedBox(height: 12),
 
-                          // Konfirmasi Password
                           const Text(
                             'Konfirmasi Password',
                             style: TextStyle(
@@ -305,7 +299,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           const SizedBox(height: 22),
 
-                          // Tombol Daftar
                           SizedBox(
                             width: double.infinity,
                             height: 50,
@@ -341,7 +334,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                           const SizedBox(height: 18),
 
-                          // Divider
                           Row(
                             children: [
                               Expanded(child: Divider(color: Colors.grey.shade300)),
@@ -358,7 +350,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                           const SizedBox(height: 16),
 
-                          // Google Sign-In
                           SizedBox(
                             width: double.infinity,
                             height: 48,
@@ -408,7 +399,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                           const SizedBox(height: 18),
 
-                          // Footer to Login
                           Center(
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,

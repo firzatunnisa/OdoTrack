@@ -32,7 +32,7 @@ class _AddServicePageState extends State<AddServicePage> {
   final TextEditingController _costController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
-  String? _notaPhoto; // FR-07: Lampiran Foto Nota / Bukti Servis
+  String? _notaPhoto;
   String? _kmErrorText;
   String? _costErrorText;
 
@@ -187,7 +187,6 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
-  /// FR-07: Real image pick for nota photo
   Future<void> _pickNota(ImageSource source) async {
     final base64 = await ImageHelper.pickImageAsBase64(source);
     if (base64 != null) {
@@ -204,7 +203,6 @@ class _AddServicePageState extends State<AddServicePage> {
     }
   }
 
-  /// FR-07: Dialog Lampiran Foto Nota / Bukti Servis
   void _showNotaPickerDialog() {
     showModalBottomSheet(
       context: context,
@@ -385,8 +383,6 @@ class _AddServicePageState extends State<AddServicePage> {
       return;
     }
 
-    // FR-14: Validasi kilometer sesuai urutan tanggal servis, sehingga servis
-    // lama tetap bisa dicatat dengan kilometer saat servis itu dilakukan.
     final kmError = AppDataStore.instance.validateServiceKilometer(
       vehicleId: _selectedVehicleId,
       tanggal: _selectedDate,
@@ -461,7 +457,7 @@ class _AddServicePageState extends State<AddServicePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Vehicle Selection
+
             if (vehicles.length > 1) ...[
               _buildLabel('Pilih Kendaraan'),
               const SizedBox(height: 8),
@@ -493,7 +489,6 @@ class _AddServicePageState extends State<AddServicePage> {
               const SizedBox(height: 18),
             ],
 
-            // Field 1: Tanggal Servis
             _buildLabel('Tanggal Servis'),
             const SizedBox(height: 8),
             TextFormField(
@@ -506,7 +501,6 @@ class _AddServicePageState extends State<AddServicePage> {
             ),
             const SizedBox(height: 18),
 
-            // Field 2: Jenis Servis
             _buildLabel('Jenis Servis'),
             const SizedBox(height: 8),
             TextFormField(
@@ -519,7 +513,6 @@ class _AddServicePageState extends State<AddServicePage> {
             ),
             const SizedBox(height: 18),
 
-            // Field 3: Kilometer Kendaraan
             _buildLabel('Kilometer Kendaraan'),
             const SizedBox(height: 8),
             TextFormField(
@@ -537,7 +530,6 @@ class _AddServicePageState extends State<AddServicePage> {
             ),
             const SizedBox(height: 18),
 
-            // Field 4: Biaya Servis
             _buildLabel('Biaya Servis'),
             const SizedBox(height: 8),
             TextFormField(
@@ -555,7 +547,6 @@ class _AddServicePageState extends State<AddServicePage> {
             ),
             const SizedBox(height: 18),
 
-            // Field 5: Catatan Servis
             _buildLabel('Catatan Servis (Opsional)'),
             const SizedBox(height: 8),
             TextFormField(
@@ -567,7 +558,6 @@ class _AddServicePageState extends State<AddServicePage> {
             ),
             const SizedBox(height: 18),
 
-            // Field 6: Lampiran Foto Nota / Bukti Servis (FR-07)
             _buildLabel('Lampiran Foto Nota / Bukti Servis'),
             const SizedBox(height: 8),
             InkWell(
@@ -641,7 +631,6 @@ class _AddServicePageState extends State<AddServicePage> {
             ),
             const SizedBox(height: 32),
 
-            // Tombol Simpan Riwayat
             SizedBox(
               width: double.infinity,
               height: 50,

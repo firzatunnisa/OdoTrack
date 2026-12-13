@@ -29,7 +29,6 @@ Future<void> _ensureGoogleInitialized() async {
   _googleInitialized = true;
 }
 
-/// Membuka alur Google Sign-In asli (Android native atau Google Identity Services di Web).
 Future<void> showGoogleSignInUnavailable(BuildContext context) async {
   try {
     await _ensureGoogleInitialized();
@@ -79,7 +78,6 @@ Future<void> showGoogleSignInUnavailable(BuildContext context) async {
     return;
   }
 
-  // Di Chrome / Web: gunakan tombol resmi Google Identity Services (renderButton)
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,

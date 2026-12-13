@@ -7,8 +7,6 @@ async function register({ userId, name, email, phone, password }) {
   const normalizedEmail = email.trim().toLowerCase();
   const hashedPassword = password && password.trim() ? await bcrypt.hash(password.trim(), 10) : '';
 
-  // Email yang sudah terdaftar tidak boleh didaftarkan ulang, agar password
-  // pemilik akun tidak bisa ditimpa oleh orang lain lewat endpoint register.
   const existing = await db.query('SELECT 1 FROM users WHERE email = $1 LIMIT 1;', [normalizedEmail]);
   if (existing.rows.length > 0) {
     const err = new Error('Email sudah terdaftar. Silakan masuk menggunakan akun tersebut.');
@@ -61,7 +59,7 @@ async function login({ identifier, password }) {
       err.statusCode = 401;
       throw err;
     }
-    // Upgrade legacy plain-text password to bcrypt hash transparently
+
     if (!isBcrypt && password) {
       const upgraded = await bcrypt.hash(password, 10);
       await db.query('UPDATE users SET password = $1 WHERE id = $2;', [upgraded, user.id]);

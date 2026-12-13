@@ -2,12 +2,12 @@ class ReminderModel {
   final String id;
   final String vehicleId;
   final String title;
-  final String category; // 'service' | 'tax'
+  final String category;
   final String vehicleName;
   final int? targetKm;
   final int? currentKm;
   final DateTime? dueDate;
-  final String status; // 'critical', 'warning', 'safe'
+  final String status;
   final String description;
   final bool isEnabled;
 
@@ -102,7 +102,6 @@ class ReminderModel {
     return null;
   }
 
-  /// FR-10: Tiered notification badge ('H-1', 'H-7', 'H-30', etc.)
   String get tieredNotificationBadge {
     if (category == 'tax' && dueDate != null) {
       final days = remainingDays ?? 0;

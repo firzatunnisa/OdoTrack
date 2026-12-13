@@ -7,8 +7,6 @@ import 'package:flutter/services.dart';
 import '../main.dart';
 import '../theme/app_colors.dart';
 
-/// Menampilkan status izin notifikasi dan Firebase Installation ID (FID)
-/// agar mudah disalin ke Firebase Console untuk pengujian notifikasi.
 class DeviceRegistrationCard extends StatelessWidget {
   const DeviceRegistrationCard({super.key});
 

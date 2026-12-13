@@ -221,7 +221,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
         final statusTextColor = estimate['statusTextColor'] as Color;
         final limitingFactor = estimate['limitingFactor'] as String;
 
-        // FR-08: Check H-7 Service Notification flag (hanya jika sudah ada kendaraan)
         final bool isH7Urgent = hasVehicles && remainingDays <= 7 && remainingDays >= 0;
         final bool isKmUrgent = hasVehicles && remainingKm <= 200 && remainingKm >= 0;
 
@@ -278,7 +277,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
             children: [
-              // FR-08: Banner Notifikasi H-7 Servis jika waktu/kilometer mendekati
+
               if (hasVehicles && (isH7Urgent || isKmUrgent)) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: 14),
@@ -326,7 +325,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                 ),
               ],
 
-              // 1. Banner Estimasi Servis Berikutnya (FR-06: hanya tampil jika sudah ada kendaraan)
               if (hasVehicles) ...[
                 Container(
                   padding: const EdgeInsets.all(16.0),
@@ -405,7 +403,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                 const SizedBox(height: 16),
               ],
 
-              // 2. Kartu Ringkasan (Total Biaya & Jumlah Servis)
               Row(
                 children: [
                   Expanded(
@@ -483,7 +480,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               ),
               const SizedBox(height: 20),
 
-              // 3. Header List & Tombol Filter
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -508,7 +504,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               ),
               const SizedBox(height: 12),
 
-              // Search Bar
               TextField(
                 onChanged: (val) => setState(() => _searchQuery = val),
                 decoration: InputDecoration(
@@ -529,7 +524,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               ),
               const SizedBox(height: 10),
 
-              // Vehicle Filter Chips (when multiple vehicles exist)
               if (vehicles.length > 1) ...[
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -572,7 +566,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                 const SizedBox(height: 8),
               ],
 
-              // 4. Horizontal Filter Chips
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -606,7 +599,6 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
               ),
               const SizedBox(height: 16),
 
-              // 5. Daftar Riwayat Servis ATAU State Kosong
               if (filtered.isEmpty)
                 _buildEmptyState()
               else

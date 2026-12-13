@@ -36,7 +36,7 @@ class ReminderSummaryCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Icon
+
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -47,7 +47,6 @@ class ReminderSummaryCard extends StatelessWidget {
             ),
             const SizedBox(width: 14),
 
-            // Content
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,7 +73,6 @@ class ReminderSummaryCard extends StatelessWidget {
               ),
             ),
 
-            // Chevron
             Icon(Icons.chevron_right, color: Colors.grey.shade400, size: 20),
           ],
         ),
@@ -110,7 +108,7 @@ class ReminderSummaryCard extends StatelessWidget {
       if (days == null) return reminder.description;
       if (days < 0) return 'Lewat ${days.abs()} hari yang lalu!';
       if (days == 0) return 'Jatuh tempo hari ini!';
-      // Format as date like "12 Nov 2026"
+
       if (reminder.dueDate != null) {
         return Formatters.date(reminder.dueDate!);
       }

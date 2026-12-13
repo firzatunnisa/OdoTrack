@@ -59,7 +59,6 @@ class LocalNotificationService {
     }
   }
 
-  /// Tampilkan notifikasi cepat saat odometer mendekati target servis.
   Future<void> showKmAlert({
     required int id,
     required String title,
@@ -78,7 +77,6 @@ class LocalNotificationService {
     );
   }
 
-  /// Jadwalkan notifikasi uji coba beberapa detik dari sekarang (untuk tes latar belakang).
   Future<void> scheduleDelayedTestNotification({
     int seconds = 5,
     bool soundEnabled = true,
@@ -127,7 +125,6 @@ class LocalNotificationService {
       final now = DateTime.now();
       int notifId = 100;
 
-      // 1. Pengingat Pajak & Servis manual
       for (final r in reminders) {
         if (!r.isEnabled) continue;
         if (r.category == 'tax' && !notifTax) continue;
@@ -162,7 +159,6 @@ class LocalNotificationService {
         }
       }
 
-      // 2. Estimasi servis berkala otomatis (lastServiceDate + 90 hari)
       if (notifService) {
         for (final v in vehicles) {
           if (!v.isActive || v.lastServiceDate == null) continue;

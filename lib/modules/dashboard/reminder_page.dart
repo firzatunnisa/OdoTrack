@@ -133,7 +133,6 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
     );
   }
 
-  /// FR-15: Edit sheet with strict past-date validation
   void _showEditSheet(ReminderModel item) {
     final titleCtrl = TextEditingController(text: item.title);
     final descCtrl = TextEditingController(text: item.description);
@@ -191,7 +190,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                     if (item.category == 'tax') ...[
                       InkWell(
                         onTap: () async {
-                          // FR-15: firstDate is today to prevent picking past dates
+
                           final picked = await showDatePicker(
                             context: context,
                             initialDate: (selectedDate != null && selectedDate!.isAfter(today))
@@ -284,7 +283,6 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                         onPressed: () async {
                           if (titleCtrl.text.trim().isEmpty) return;
 
-                          // FR-15: Validasi tanggal jatuh tempo sudah lewat
                           if (item.category == 'tax') {
                             if (selectedDate == null) {
                               setModalState(() => editDateError = 'Tanggal jatuh tempo wajib dipilih');
@@ -466,7 +464,7 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
           ),
           body: Column(
             children: [
-              // Banner Status (FR-10: Multi-tier summary)
+
               if (criticalCount > 0 || warningCount > 0)
                 Container(
                   width: double.infinity,
@@ -496,7 +494,6 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                   ),
                 ),
 
-              // Vehicle filter chips (when multiple vehicles exist)
               if (vehicles.length > 1)
                 Container(
                   width: double.infinity,
@@ -527,7 +524,6 @@ class _ReminderPageState extends State<ReminderPage> with SingleTickerProviderSt
                   ),
                 ),
 
-              // Tab Content
               Expanded(
                 child: TabBarView(
                   controller: _tabController,

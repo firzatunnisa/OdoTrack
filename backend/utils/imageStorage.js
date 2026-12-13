@@ -9,10 +9,6 @@ function ensureUploadsDir() {
   }
 }
 
-/**
- * Menyimpan gambar Base64 ke folder backend/uploads/ dan mengembalikan URL relatif (/uploads/...).
- * Jika data sudah berupa URL (/uploads/... atau http...), kembalikan langsung.
- */
 function saveBase64Image(rawData, prefix = 'img') {
   if (!rawData || typeof rawData !== 'string') return null;
   const trimmed = rawData.trim();

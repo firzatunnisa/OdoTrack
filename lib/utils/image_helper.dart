@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
 
 class ImageHelper {
-  /// Picks an image from camera or gallery and returns it as a Base64 string.
+
   static Future<String?> pickImageAsBase64(ImageSource source) async {
     try {
       final picker = ImagePicker();
@@ -24,7 +24,6 @@ class ImageHelper {
     }
   }
 
-  /// Safely converts a potential base64 string to Uint8List bytes, returning null if invalid.
   static Uint8List? decodeBase64(String? data) {
     if (data == null || data.trim().isEmpty) return null;
     try {
@@ -38,7 +37,6 @@ class ImageHelper {
     }
   }
 
-  /// Renders a network URL (/uploads/... or http...) or base64 image with a fallback widget.
   static Widget buildImage({
     required String? data,
     required Widget fallback,
